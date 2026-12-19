@@ -4,6 +4,28 @@ const http = require('node:http');
 const zlib = require('node:zlib');
 const { serviceProxy } = require('../src/services/proxy.service');
 
+test('proxy deadline covers stalled response bodies and returns 504', async t => {
+  const upstream = http.createServer((_req, res) => {
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.write('{');
+  });
+  t.after(() => { upstream.closeAllConnections(); upstream.close(); });
+  const target = await listen(upstream);
+  const proxy = serviceProxy(target, { timeoutMs: 100 });
+  const gateway = http.createServer((req, res) => {
+    req.originalUrl = req.url;
+    res.status = code => { res.statusCode = code; return res; };
+    res.send = body => res.end(body);
+    res.json = value => res.end(JSON.stringify(value));
+    proxy(req, res);
+  });
+  t.after(() => { gateway.closeAllConnections(); gateway.close(); });
+  const base = await listen(gateway);
+  const response = await fetch(base, { signal: AbortSignal.timeout(2000) });
+  assert.equal(response.status, 504);
+  assert.match((await response.json()).message, /connection failed/);
+});
+
 async function listen(server) {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   return `http://127.0.0.1:${server.address().port}`;

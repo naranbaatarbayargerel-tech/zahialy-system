@@ -6,6 +6,7 @@ const { serviceProxy, socketProxy } = require("../services/proxy.service");
 const router = express.Router();
 
 router.get("/health", healthController.health);
+router.get("/health/reservations", healthController.reservationReady);
 
 router.use("/socket.io", socketProxy(serviceUrls.notification));
 

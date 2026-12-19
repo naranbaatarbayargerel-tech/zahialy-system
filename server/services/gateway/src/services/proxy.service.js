@@ -1,5 +1,3 @@
-const { createProxyMiddleware } = require("http-proxy-middleware");
-
 const RETRY_STATUS_CODES = new Set([502, 503, 504]);
 const HOP_BY_HOP_HEADERS = new Set([
   "connection",
@@ -34,7 +32,8 @@ function handleProxyError(target, err, req, res) {
     return;
   }
 
-  res.status(502).json({
+  const timedOut = err.name === "TimeoutError";
+  res.status(timedOut ? 504 : 502).json({
     message: "Gateway service connection failed. Please try again.",
     target,
   });
@@ -59,10 +58,13 @@ function requestHeaders(req) {
 function serviceProxy(target, options = {}) {
   const retries = options.retries ?? 2;
   const retryDelayMs = options.retryDelayMs ?? 1500;
+  const timeoutMs = options.timeoutMs ?? 25000;
 
   return async (req, res) => {
     let body = null;
     const canRetry = req.method === "GET" || req.method === "HEAD";
+    // Share one deadline across retries and response-body consumption.
+    const signal = AbortSignal.timeout(timeoutMs);
 
     try {
       body = req.method === "GET" || req.method === "HEAD" ? null : await readRequestBody(req);
@@ -73,11 +75,13 @@ function serviceProxy(target, options = {}) {
           headers: requestHeaders(req),
           body,
           redirect: "manual",
+          signal,
         });
 
         if (canRetry && RETRY_STATUS_CODES.has(response.status) && attempt < retries) {
           await response.arrayBuffer();
           await sleep(retryDelayMs);
+          signal.throwIfAborted();
           continue;
         }
 
@@ -99,6 +103,7 @@ function serviceProxy(target, options = {}) {
 }
 
 function socketProxy(target) {
+  const { createProxyMiddleware } = require("http-proxy-middleware");
   return createProxyMiddleware({
     target,
     ws: true,

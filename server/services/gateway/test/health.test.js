@@ -1,0 +1,26 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { reservationReady } = require('../src/controllers/health.controller');
+
+function response() {
+  return { statusCode: 200, headers: {}, setHeader(key, value) { this.headers[key] = value; },
+    status(code) { this.statusCode = code; return this; }, json(body) { this.body = body; return this; } };
+}
+
+test('reservation readiness requires the upstream reservation service to be healthy', async t => {
+  t.mock.method(global, 'fetch', async () => new Response(JSON.stringify({ status: 'ok', service: 'reservation-service' }), { status: 200 }));
+  const res = response();
+  await reservationReady({}, res);
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.body.service, 'reservation-service');
+  assert.equal(res.headers['Cache-Control'], 'no-store');
+});
+
+test('unavailable upstream returns a useful 503 without forwarding an HTML error page', async t => {
+  t.mock.method(global, 'fetch', async () => new Response('<html>502</html>', { status: 502 }));
+  const res = response();
+  await reservationReady({}, res);
+  assert.equal(res.statusCode, 503);
+  assert.equal(typeof res.body.message, 'string');
+  assert.ok(!res.body.message.includes('<html>'));
+});

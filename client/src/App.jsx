@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { SocketProvider } from './context/SocketContext';
 import Layout from './components/Layout';
@@ -22,7 +23,7 @@ import TableManagement from './pages/TableManagement';
 import MenuManagement from './pages/MenuManagement';
 import GalleryManagement from './pages/GalleryManagement';
 import StaffManagement from './pages/StaffManagement';
-import Statistics from './pages/Statistics';
+const Statistics = lazy(() => import('./pages/Statistics'));
 import SubscriptionInfo from './pages/SubscriptionInfo';
 
 // Admin Dashboard
@@ -53,6 +54,7 @@ function AdminProtectedRoute({ children }) {
 function App() {
   return (
     <Router>
+      <Suspense fallback={<div role="status" className="p-6 text-center">Ачаалж байна...</div>}>
       <Routes>
         {/* User UI — login шаардлагагүй */}
         <Route path="/" element={<Home />} />
@@ -148,6 +150,7 @@ function App() {
 
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      </Suspense>
     </Router>
   );
 }

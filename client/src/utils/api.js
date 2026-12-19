@@ -34,8 +34,19 @@ const TRANSIENT_RETRY_STATUSES = new Set([429, 502, 503, 504]);
 const RETRY_DELAYS_MS = [800, 1500, 3000];
 const MAX_TRANSIENT_RETRIES = RETRY_DELAYS_MS.length;
 
-function sleep(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+function sleep(ms, signal) {
+  return new Promise((resolve, reject) => {
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(signal.reason);
+    };
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    if (signal.aborted) onAbort();
+    else signal.addEventListener('abort', onAbort, { once: true });
+  });
 }
 
 export async function request(path, options = {}) {
@@ -54,40 +65,40 @@ export async function request(path, options = {}) {
   const url = `${API_URL}${path}`;
   const method = (options.method || 'GET').toUpperCase();
   const isIdempotent = method === 'GET' || method === 'HEAD';
+  const maxRetries = options.maxRetries ?? MAX_TRANSIENT_RETRIES;
+  const deadline = AbortSignal.timeout(timeoutMs);
+  const signal = options.signal ? AbortSignal.any([options.signal, deadline]) : deadline;
 
-  for (let attempt = 0; attempt <= MAX_TRANSIENT_RETRIES; attempt += 1) {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
     let response;
 
     try {
       response = await fetch(url, {
         ...options,
         headers,
-        signal: options.signal || controller.signal,
+        signal,
       });
     } catch (error) {
-      clearTimeout(timeout);
       console.error('API connection failed:', { url, error });
-      if (error.name === 'AbortError') {
+      if (error.name === 'AbortError' || error.name === 'TimeoutError') {
         throw new Error(`API server did not respond. ${url}`, { cause: error });
       }
       throw new Error(`API server connection failed. ${url} (${error.message})`, { cause: error });
     }
-    clearTimeout(timeout);
 
     if (!response.ok) {
       const canRetry =
-        attempt < MAX_TRANSIENT_RETRIES &&
+        attempt < maxRetries &&
         TRANSIENT_RETRY_STATUSES.has(response.status) &&
-        (response.status === 429 || isIdempotent);
+        isIdempotent;
 
       if (canRetry) {
         const retryAfterHeader = Number(response.headers.get('retry-after'));
         const delayMs = Number.isFinite(retryAfterHeader) && retryAfterHeader > 0
           ? retryAfterHeader * 1000
           : RETRY_DELAYS_MS[attempt];
-        await sleep(delayMs);
+        await response.body?.cancel();
+        await sleep(delayMs, signal);
         continue;
       }
 
@@ -99,7 +110,9 @@ export async function request(path, options = {}) {
           message = errorData.message || errorData.error || message;
         } else {
           const text = await response.text();
-          if (text) {
+          if ([502, 503, 504].includes(response.status)) {
+            message = 'Сервер түр холбогдохгүй байна. Түр хүлээгээд дахин оролдоно уу.';
+          } else if (text) {
             message = `${message}: ${text.slice(0, 220)}`;
           }
         }
@@ -116,6 +129,7 @@ export async function request(path, options = {}) {
 }
 
 export const publicApi = {
+  checkReservationService: () => request('/health/reservations', { tokenKey: null, timeoutMs: 60000, maxRetries: 0 }),
   getNearbyOrganizations: (lat, lng, radius = 10, filters = {}) => {
     const params = new URLSearchParams({ lat, lng, radius });
 
