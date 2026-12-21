@@ -92,6 +92,7 @@ async function createTransporter() {
 
 async function sendWithResend({ from, to, subject, text, html }) {
   const response = await fetch("https://api.resend.com/emails", {
+    signal: AbortSignal.timeout(12000),
     method: "POST",
     headers: {
       Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
@@ -122,6 +123,7 @@ async function sendWithResend({ from, to, subject, text, html }) {
 // credit" gate blocking real sends. https://api.brevo.com/v3/smtp/email
 async function sendWithBrevo({ from, to, subject, text, html }) {
   const response = await fetch("https://api.brevo.com/v3/smtp/email", {
+    signal: AbortSignal.timeout(12000),
     method: "POST",
     headers: {
       "api-key": process.env.BREVO_API_KEY,
@@ -149,6 +151,7 @@ async function sendWithBrevo({ from, to, subject, text, html }) {
 
 async function sendWithSendGridApi({ from, to, subject, text, html }) {
   const response = await fetch("https://api.sendgrid.com/v3/mail/send", {
+    signal: AbortSignal.timeout(12000),
     method: "POST",
     headers: {
       Authorization: `Bearer ${process.env.SENDGRID_API_KEY}`,

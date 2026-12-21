@@ -109,18 +109,12 @@ services:
         value: supersecretjwtkey
       - key: JWT_EXPIRES_IN
         value: 7d
-      # Without one of these configured, sendEmail() throws, the OTP flow
-      # falls back to deliveryMode "mock", and the code gets shown directly
-      # in the client instead of actually being emailed. Fill in ONE of:
-      # BREVO_API_KEY + EMAIL_FROM (a Brevo-verified single sender, no
-      # domain needed - the easiest path), RESEND_API_KEY + EMAIL_FROM (a
-      # domain verified in Resend), SENDGRID_API_KEY, or SMTP_USER/SMTP_PASS
-      # (Gmail app password - note raw SMTP tends to be blocked on Render).
+      # Configure a real email provider. Failed delivery returns 503 and
+      # never exposes the OTP in the browser. Render Free blocks SMTP
+      # ports 465/587: use BREVO_API_KEY + verified EMAIL_FROM over HTTPS.
       - key: BREVO_API_KEY
         sync: false
-      # Port 587 + STARTTLS (secure:false), not 465 + implicit TLS: the
-      # implicit-TLS path can fail with ENETUNREACH on Render's network,
-      # see sendEmail.js's createSmtpTransporter for why.
+      # SMTP is supported for local development or paid Render compute.
       - key: SMTP_HOST
         value: smtp.gmail.com
       - key: SMTP_PORT

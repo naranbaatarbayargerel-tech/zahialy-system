@@ -92,8 +92,6 @@ async function sendReservationOtp({ email, reservationId }) {
     },
   });
 
-  let deliveryMode = "email";
-
   try {
     await sendEmail({
       to: normalizedEmail,
@@ -110,16 +108,23 @@ async function sendReservationOtp({ email, reservationId }) {
     `,
     });
   } catch (error) {
-    deliveryMode = "mock";
-    console.warn("[reservation-otp] email delivery failed; using mock OTP:", error.message);
+    let deliveryError = String(error.message || error.name);
+    for (const secret of [process.env.BREVO_API_KEY, process.env.RESEND_API_KEY, process.env.SENDGRID_API_KEY, process.env.SMTP_PASS]) {
+      if (secret) deliveryError = deliveryError.split(secret).join('[redacted]');
+    }
+    console.error('[reservation-otp] email delivery failed:', deliveryError.slice(0, 800));
+    // An undelivered code must never be returned to the browser as a fallback.
+    await prisma.verificationCode.delete({ where: { id: verificationCode.id } }).catch(() => {
+      console.error('[reservation-otp] failed to remove undelivered code');
+    });
+    throw httpError(503, 'Баталгаажуулах имэйл илгээж чадсангүй. Түр хүлээгээд дахин оролдоно уу.');
   }
 
   return {
     id: verificationCode.id,
     email: verificationCode.email,
     expiresAt: verificationCode.expiresAt,
-    deliveryMode,
-    devCode: deliveryMode === "mock" || process.env.OTP_INCLUDE_CODE === "true" ? code : undefined,
+    deliveryMode: 'email',
   };
 }
 
