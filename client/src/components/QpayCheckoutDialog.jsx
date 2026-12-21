@@ -101,7 +101,7 @@ const QpayCheckoutDialog = forwardRef(function QpayCheckoutDialog({ onPaid }, re
       onCancel={event => { event.preventDefault(); closeCheckout(); }}
       onClose={() => { if (!dialogRef.current?.open) stopPolling(); }}
       onClick={event => { if (event.target === event.currentTarget) closeCheckout(); }}
-      className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-2xl border border-slate-700 bg-slate-900 p-0 text-slate-100 shadow-2xl backdrop:bg-black/70 backdrop:backdrop-blur-sm">
+      className="centered-modal-dialog m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-2xl border border-slate-700 bg-slate-900 p-0 text-slate-100 shadow-2xl backdrop:bg-black/70 backdrop:backdrop-blur-sm">
       <div className="space-y-5 p-6">
         <div className="flex items-start justify-between gap-4">
           <div>

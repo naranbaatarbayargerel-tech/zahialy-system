@@ -62,7 +62,7 @@ const ReservationDetailsDialog = forwardRef(function ReservationDetailsDialog({ 
     <dialog ref={dialogRef} aria-labelledby="reservation-details-title"
       onCancel={event => { event.preventDefault(); close(); }}
       onClick={event => { if (event.target === event.currentTarget) close(); }}
-      className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-2xl border border-slate-700 bg-slate-900 p-0 text-slate-100 shadow-2xl backdrop:bg-black/70 backdrop:backdrop-blur-sm">
+      className="centered-modal-dialog m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-2xl border border-slate-700 bg-slate-900 p-0 text-slate-100 shadow-2xl backdrop:bg-black/70 backdrop:backdrop-blur-sm">
       <div className="space-y-5 p-6">
         <div className="flex items-center justify-between gap-4">
           <h2 id="reservation-details-title" className="text-xl font-extrabold">Захиалгын дэлгэрэнгүй</h2>

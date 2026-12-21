@@ -1,16 +1,29 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { publicApi } from '../utils/api';
+import OtpCountdown from './OtpCountdown';
 import { X, Calendar, Clock, Users, User, Phone, Mail, Loader2, CheckCircle, Shield } from 'lucide-react';
 
 export default function ReservationModal({ organization, table, onClose, onSuccess }) {
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
+  const [loadingMessage, setLoadingMessage] = useState('');
   const [error, setError] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
   const [reservationId, setReservationId] = useState(null);
   const [otpCode, setOtpCode] = useState('');
-  const [devOtpCode, setDevOtpCode] = useState('');
+  const [otpExpiresAt, setOtpExpiresAt] = useState(null);
+  const [otpExpired, setOtpExpired] = useState(false);
+  const handleOtpExpire = useCallback(() => setOtpExpired(true), []);
+
+  const acceptOtpResponse = response => {
+    const expiresAt = response?.data?.expiresAt;
+    if (!Number.isFinite(Date.parse(expiresAt))) throw new Error('Кодын хүчинтэй хугацаа ирсэнгүй. Дахин оролдоно уу.');
+    setOtpExpiresAt(expiresAt);
+    setOtpExpired(false);
+    setOtpCode('');
+    setStep(2);
+  };
 
   useEffect(() => {
     const scrollY = window.scrollY;
@@ -80,7 +93,10 @@ export default function ReservationModal({ organization, table, onClose, onSucce
     guestEmail: '',
   });
 
-  const updateForm = (field, value) => setForm((prev) => ({ ...prev, [field]: value }));
+  const updateForm = (field, value) => {
+    setForm((prev) => ({ ...prev, [field]: value }));
+    setReservationId(null);
+  };
 
   useEffect(() => {
     if (!successMessage) return undefined;
@@ -99,27 +115,28 @@ export default function ReservationModal({ organization, table, onClose, onSucce
     setError('');
 
     try {
-      const res = await publicApi.createReservation({
-        organizationId: organization.id,
-        tableId: table.id,
-        guestName: form.guestName,
-        guestPhone: form.guestPhone,
-        guestEmail: form.guestEmail,
-        reservationDate: form.reservationDate,
-        startTime: form.startTime,
-        guestCount: Number(form.guestCount),
-      });
+      setLoadingMessage('Захиалгын сервертэй холбогдож байна…');
+      await publicApi.checkReservationService();
+      setLoadingMessage('Баталгаажуулах код илгээж байна…');
+      let id = reservationId;
+      if (!id) {
+        const res = await publicApi.createReservation({
+          organizationId: organization.id,
+          tableId: table.id,
+          guestName: form.guestName,
+          guestPhone: form.guestPhone,
+          guestEmail: form.guestEmail,
+          reservationDate: form.reservationDate,
+          startTime: form.startTime,
+          guestCount: Number(form.guestCount),
+        });
 
-      const id = res.data.id;
-      setReservationId(id);
+        id = res.data.id;
+        setReservationId(id);
+      }
 
       const otpRes = await publicApi.sendOtp(form.guestEmail, id);
-      const fallbackCode = otpRes?.data?.devCode || otpRes?.data?.code || '';
-      setDevOtpCode(fallbackCode);
-      if (fallbackCode) {
-        setOtpCode(String(fallbackCode));
-      }
-      setStep(2);
+      acceptOtpResponse(otpRes);
     } catch (err) {
       setError(err.message || 'Захиалга үүсгэхэд алдаа гарлаа.');
     } finally {
@@ -129,6 +146,10 @@ export default function ReservationModal({ organization, table, onClose, onSucce
 
   const handleVerifyOtp = async (e) => {
     e.preventDefault();
+    if (otpExpired || Date.parse(otpExpiresAt) <= Date.now()) {
+      setError('Кодын хугацаа дууссан. Дахин код авна уу.');
+      return;
+    }
     if (otpCode.length !== 6) {
       setError('6 оронтой код оруулна уу.');
       return;
@@ -148,14 +169,27 @@ export default function ReservationModal({ organization, table, onClose, onSucce
     }
   };
 
+  const handleResendOtp = async () => {
+    if (!reservationId || loading || !otpExpired) return;
+    setLoading(true);
+    setError('');
+    try {
+      acceptOtpResponse(await publicApi.sendOtp(form.guestEmail, reservationId));
+    } catch (err) {
+      setError(err.message || 'Код дахин илгээж чадсангүй.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const modalContent = (
-    <div className="reservation-modal-root fixed inset-0 flex items-start justify-center p-0 sm:items-center sm:p-4">
+    <div className="reservation-modal-root fixed inset-0 flex items-center justify-center p-3 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="reservation-modal-title">
       <div className="absolute inset-0 z-0 bg-black/85 backdrop-blur-sm" onClick={onClose} />
 
       <div className="reservation-modal-panel relative z-10 flex min-h-0 w-full flex-col overflow-hidden border border-lounge-primary/30 bg-lounge-card shadow-[0_0_30px_rgba(249,115,22,0.25)] sm:max-w-lg sm:rounded-3xl">
         <div className="reservation-modal-header sticky top-0 z-10 bg-lounge-card/95 border-b border-lounge-border/60 px-4 py-2.5 flex items-center justify-between sm:px-6 sm:py-4">
           <div>
-            <h2 className="font-extrabold text-lg text-white">Ширээ захиалах</h2>
+            <h2 id="reservation-modal-title" className="font-extrabold text-lg text-white">Ширээ захиалах</h2>
             <p className="text-xs text-lounge-muted">
               Ширээ #{table?.tableNumber} · {table?.capacity} хүн
             </p>
@@ -274,7 +308,7 @@ export default function ReservationModal({ organization, table, onClose, onSucce
                 disabled={loading}
                 className="w-full touch-manipulation py-3.5 bg-gradient-to-r from-lounge-primary to-lounge-accent text-white font-extrabold rounded-xl hover:shadow-[0_0_15px_rgba(249,115,22,0.4)] transition-all duration-300 disabled:opacity-50 disabled:pointer-events-none"
               >
-                {loading ? <Loader2 className="w-5 h-5 animate-spin mx-auto" /> : 'Баталгаажуулах код илгээх'}
+                {loading ? <span className="inline-flex items-center gap-2"><Loader2 className="w-5 h-5 animate-spin" />{loadingMessage}</span> : 'Баталгаажуулах код илгээх'}
               </button>
             </form>
           )}
@@ -288,11 +322,7 @@ export default function ReservationModal({ organization, table, onClose, onSucce
                 </p>
               </div>
 
-              {devOtpCode && (
-                <div className="rounded-xl border border-lounge-accent/30 bg-lounge-accent/10 px-4 py-3 text-center text-sm text-lounge-gold">
-                  OTP code: <span className="font-mono font-extrabold tracking-[0.25em]">{devOtpCode}</span>
-                </div>
-              )}
+              <OtpCountdown key={otpExpiresAt} expiresAt={otpExpiresAt} onExpire={handleOtpExpire} />
 
               <input
                 type="text"
@@ -300,6 +330,8 @@ export default function ReservationModal({ organization, table, onClose, onSucce
                 autoComplete="one-time-code"
                 enterKeyHint="done"
                 maxLength={6}
+                disabled={loading || otpExpired}
+                aria-label="6 оронтой баталгаажуулах код"
                 placeholder="000000"
                 value={otpCode}
                 onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
@@ -309,10 +341,14 @@ export default function ReservationModal({ organization, table, onClose, onSucce
 
               <button
                 type="submit"
-                disabled={loading || otpCode.length !== 6}
+                disabled={loading || otpExpired || otpCode.length !== 6}
                 className="w-full touch-manipulation py-3.5 bg-gradient-to-r from-lounge-primary to-lounge-accent text-white font-extrabold rounded-xl hover:shadow-[0_0_15px_rgba(249,115,22,0.4)] transition-all duration-300 disabled:opacity-50 disabled:pointer-events-none"
               >
                 {loading ? <Loader2 className="w-5 h-5 animate-spin mx-auto" /> : 'Баталгаажуулах'}
+              </button>
+              <button type="button" onClick={handleResendOtp} disabled={loading || !otpExpired}
+                className="w-full rounded-xl border border-lounge-border px-4 py-3 text-sm font-bold text-lounge-gold disabled:opacity-40">
+                {loading ? 'Код илгээж байна…' : 'Дахин код авах'}
               </button>
             </form>
           )}
