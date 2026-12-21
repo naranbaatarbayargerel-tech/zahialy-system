@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { Compass, Home, Info, Menu, PhoneCall, Store, UtensilsCrossed, X } from 'lucide-react';
+import useScrollLock from '../hooks/useScrollLock';
 
 const navItems = [
   { label: 'Нүүр', shortLabel: 'Нүүр', path: '/', icon: Home },
@@ -12,6 +13,7 @@ const navItems = [
 
 export default function UserLayout({ children }) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  useScrollLock(mobileOpen, true);
   const navigate = useNavigate();
 
   const handleLogoClick = (event) => {
@@ -45,7 +47,7 @@ export default function UserLayout({ children }) {
           </span>
         </Link>
 
-        <nav className="hidden md:flex items-center gap-2">
+        <nav className="hidden lg:flex items-center gap-2">
           {navItems.map((item) => (
             <NavLink key={item.path} to={item.path} className={navLinkClass}>
               {item.label}
@@ -56,7 +58,7 @@ export default function UserLayout({ children }) {
         <button
           type="button"
           onClick={() => setMobileOpen(true)}
-          className="md:hidden inline-flex h-10 w-10 items-center justify-center rounded-xl border border-lounge-border bg-lounge-card text-lounge-accent"
+          className="lg:hidden inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-lounge-border bg-lounge-card text-lounge-accent"
           aria-label="Цэс нээх"
         >
           <Menu className="h-5 w-5" />
@@ -65,14 +67,14 @@ export default function UserLayout({ children }) {
       </header>
 
       {mobileOpen && (
-        <div className="fixed inset-0 z-[90] md:hidden">
+        <div className="fixed inset-0 z-[90] lg:hidden">
           <button
             type="button"
             className="absolute inset-0 bg-black/60 backdrop-blur-sm"
             onClick={() => setMobileOpen(false)}
             aria-label="Цэс хаах"
           />
-          <aside className="absolute left-0 top-0 h-full w-[min(82vw,320px)] border-r border-lounge-border bg-[#12110e] p-5 shadow-2xl animate-[lounge-drawer-in_0.25s_ease-out]">
+          <aside className="absolute left-0 top-0 h-full w-[min(82vw,320px)] overflow-y-auto border-r border-lounge-border bg-[#12110e] p-5 shadow-2xl animate-[lounge-drawer-in_0.25s_ease-out]">
             <div className="mb-6 flex items-center justify-between">
               <Link to="/" onClick={handleLogoClick} className="flex items-center gap-3">
                 <span className="ub-script-logo ub-script-logo-sm" aria-label="UBTable Logo">
@@ -121,7 +123,7 @@ export default function UserLayout({ children }) {
       <footer className="relative z-10 mt-12 w-full border-t border-lounge-border/30">
         <div className="mx-auto flex w-full max-w-[1440px] flex-col items-center justify-between gap-4 px-4 py-6 text-xs text-lounge-muted/70 sm:flex-row sm:px-6 lg:px-8">
           <p>&copy; {new Date().getFullYear()} UBTable System. Бүх эрх хуулиар хамгаалагдсан.</p>
-          <div className="flex items-center gap-6">
+          <div className="flex flex-wrap justify-center items-center gap-3 sm:gap-6 text-center">
             <Link to="/terms" className="transition-colors hover:text-lounge-accent">
               Үйлчилгээний нөхцөл
             </Link>

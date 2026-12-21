@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { api } from '../utils/api';
+import useScrollLock from '../hooks/useScrollLock';
 import { Plus, Edit3, Trash2, X, Loader2, Users, Shield, Phone, Mail } from 'lucide-react';
 
 export default function StaffManagement() {
@@ -8,6 +9,7 @@ export default function StaffManagement() {
 
   // Form State
   const [showModal, setShowModal] = useState(false);
+  useScrollLock(showModal);
   const [editingId, setEditingId] = useState(null);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -16,19 +18,13 @@ export default function StaffManagement() {
   const [role, setRole] = useState('waiter'); // manager, waiter, cashier
   const [submitting, setSubmitting] = useState(false);
 
-  const fetchStaff = async () => {
-    try {
-      const res = await api.getStaff();
-      setStaffList(res.data);
-    } catch (err) {
-      console.error('Staff fetch error:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    fetchStaff();
+    let active = true;
+    api.getStaff()
+      .then(res => { if (active) setStaffList(res.data || []); })
+      .catch(err => console.error('Staff fetch error:', err))
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
   }, []);
 
   const handleOpenCreate = () => {
@@ -169,7 +165,7 @@ export default function StaffManagement() {
               className="p-6 rounded-2xl bg-slate-900 border border-slate-800 transition-all hover:border-slate-700 flex flex-col justify-between group relative"
             >
               {/* Actions Overlay */}
-              <div className="absolute right-4 top-4 opacity-0 group-hover:opacity-100 flex gap-1 transition-opacity">
+              <div className="absolute right-4 top-4 opacity-100 sm:opacity-0 group-hover:opacity-100 focus-within:opacity-100 flex gap-1 transition-opacity">
                 <button 
                   onClick={() => handleOpenEdit(member)} 
                   className="p-1 text-slate-400 hover:text-slate-200"
@@ -209,7 +205,7 @@ export default function StaffManagement() {
       {/* CRUD Modal */}
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
-          <div className="w-full max-w-md bg-slate-900 border border-slate-800 p-6 rounded-2xl shadow-2xl">
+          <div className="w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto bg-slate-900 border border-slate-800 p-4 sm:p-6 rounded-2xl shadow-2xl">
             <div className="flex justify-between items-center mb-6">
               <h3 className="text-lg font-bold text-slate-100">
                 {editingId ? 'Ажилтны мэдээлэл засах' : 'Шинэ ажилтан нэмэх'}

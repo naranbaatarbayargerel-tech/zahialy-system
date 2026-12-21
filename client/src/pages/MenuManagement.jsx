@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { api } from '../utils/api';
+import useScrollLock from '../hooks/useScrollLock';
 import { Plus, Edit3, Trash2, Image as ImageIcon, X, Loader2, Utensils } from 'lucide-react';
 
 const MENU_CATEGORIES = [
@@ -50,6 +51,7 @@ export default function MenuManagement() {
 
   // Form State
   const [showModal, setShowModal] = useState(false);
+  useScrollLock(showModal);
   const [editingId, setEditingId] = useState(null);
   const [name, setName] = useState('');
   const [category, setCategory] = useState('Food');
@@ -59,19 +61,13 @@ export default function MenuManagement() {
   const [isAvailable, setIsAvailable] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
-  const fetchMenu = async () => {
-    try {
-      const res = await api.getMenuItems();
-      setMenuItems(res.data);
-    } catch (err) {
-      console.error('Menu items fetch error:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    fetchMenu();
+    let active = true;
+    api.getMenuItems()
+      .then(res => { if (active) setMenuItems(res.data || []); })
+      .catch(err => console.error('Menu items fetch error:', err))
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
   }, []);
 
   const handleOpenCreate = () => {
@@ -262,7 +258,7 @@ export default function MenuManagement() {
       {/* CRUD Modal */}
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
-          <div className="w-full max-w-md bg-slate-900 border border-slate-800 p-6 rounded-2xl shadow-2xl">
+          <div className="w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto bg-slate-900 border border-slate-800 p-4 sm:p-6 rounded-2xl shadow-2xl">
             <div className="flex justify-between items-center mb-6">
               <h3 className="text-lg font-bold text-slate-100">
                 {editingId ? 'Цэсний мэдээлэл засах' : 'Цэсэнд шинэ зүйл нэмэх'}

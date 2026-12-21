@@ -9,6 +9,41 @@ body {
   -moz-osx-font-smoothing: grayscale;
   background-color: #2a251f;
   color: #fff8ec;
+  overflow-wrap: break-word;
+}
+
+html, body, #root {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.owner-content > *, .admin-content > * {
+  min-width: 0;
+}
+
+@media (max-width: 767px) {
+  :is(.owner-content, .admin-content) > .space-y-6 > .flex.justify-between.items-center:first-child {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 1rem;
+  }
+
+  :is(.owner-content, .admin-content) h1 {
+    font-size: 1.5rem;
+    line-height: 1.3;
+  }
+
+  :is(.owner-content, .admin-content) :is(.grid, .flex) > * {
+    min-width: 0;
+  }
+
+  input:not([autocomplete='one-time-code']), select, textarea {
+    font-size: 16px;
+  }
+
+  :is(.owner-content, .admin-content) :is(input, select, button) {
+    min-height: 40px;
+  }
 }
 
 .ub-script-logo {

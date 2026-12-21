@@ -3,6 +3,7 @@ import { Navigate, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useSocket } from '../context/SocketContext';
 import { api } from '../utils/api';
 import ReservationDetailsDialog from './ReservationDetailsDialog';
+import useScrollLock from '../hooks/useScrollLock';
 import { AlertTriangle, BarChart3, Bell, BellRing, CreditCard, Images, LayoutDashboard, LogOut, Menu, Palette, Table2, Users, UtensilsCrossed, Wifi, WifiOff, X } from 'lucide-react';
 
 const OWNER_THEMES = [
@@ -27,6 +28,7 @@ export default function Layout({ children }) {
   const reservationDetailsRef = useRef(null);
   const [currentTime, setCurrentTime] = useState(() => Date.now());
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  useScrollLock(sidebarOpen, true);
   const [ownerTheme, setOwnerTheme] = useState(() => {
     const savedTheme = localStorage.getItem('owner_theme');
     return OWNER_THEMES.some((theme) => theme.id === savedTheme) ? savedTheme : 'dark';
@@ -111,7 +113,8 @@ export default function Layout({ children }) {
 
   return (
     <div className="owner-theme min-h-screen bg-slate-950 text-slate-100 flex" data-owner-theme={ownerTheme}>
-      <aside className={`fixed inset-y-0 left-0 z-50 w-72 bg-slate-900 border-r border-slate-800 flex flex-col transform transition-transform duration-300 lg:translate-x-0 lg:static ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+      {sidebarOpen && <button type="button" aria-label="Цэсний дэвсгэр хаах" onClick={() => setSidebarOpen(false)} className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm lg:hidden" />}
+      <aside aria-label="Owner navigation" className={`fixed inset-y-0 left-0 z-50 h-dvh w-[min(82vw,288px)] shrink-0 overflow-y-auto bg-slate-900 border-r border-slate-800 flex flex-col transform transition-transform duration-300 lg:w-72 lg:translate-x-0 lg:visible lg:static lg:sticky lg:top-0 ${sidebarOpen ? 'translate-x-0 visible' : '-translate-x-full invisible'}`}>
         <div className="p-6 border-b border-slate-800 flex justify-between items-center">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-amber-500 flex items-center justify-center font-black text-slate-950 text-xl shadow-lg shadow-amber-500/20">
@@ -122,7 +125,7 @@ export default function Layout({ children }) {
               <span className="text-xs text-slate-500">Owner хянах самбар</span>
             </div>
           </div>
-          <button className="lg:hidden p-1 text-slate-400 hover:text-slate-100" onClick={() => setSidebarOpen(false)}>
+          <button aria-label="Owner цэс хаах" className="lg:hidden p-2 text-slate-400 hover:text-slate-100" onClick={() => setSidebarOpen(false)}>
             <X className="w-6 h-6" />
           </button>
         </div>
@@ -134,6 +137,7 @@ export default function Layout({ children }) {
               <NavLink
                 key={item.path}
                 to={item.path}
+                onClick={() => setSidebarOpen(false)}
                 className={({ isActive }) =>
                   `flex items-center gap-3 px-4 py-3.5 rounded-xl text-sm font-semibold transition-all ${
                     isActive
@@ -160,15 +164,15 @@ export default function Layout({ children }) {
         </div>
       </aside>
 
-      <div className="flex-1 flex flex-col min-w-0 overflow-x-hidden relative">
-        <header className="h-20 bg-slate-900 border-b border-slate-800 px-6 flex justify-between items-center shrink-0 z-40">
-          <div className="flex items-center gap-4">
-            <button className="lg:hidden p-2 text-slate-400 hover:text-slate-200" onClick={() => setSidebarOpen(true)}>
+      <div className="flex-1 flex flex-col min-w-0 relative">
+        <header className="relative min-h-20 bg-slate-900 border-b border-slate-800 px-3 py-3 sm:px-6 flex justify-between gap-2 items-center shrink-0 z-40">
+          <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-4">
+            <button aria-label="Owner цэс нээх" aria-expanded={sidebarOpen} className="lg:hidden shrink-0 p-2 text-slate-400 hover:text-slate-200" onClick={() => setSidebarOpen(true)}>
               <Menu className="w-6 h-6" />
             </button>
-            <div>
-              <h2 className="text-xl font-bold text-slate-100 tracking-tight">{orgName}</h2>
-              <div className="flex items-center gap-2 mt-0.5">
+            <div className="min-w-0">
+              <h2 title={orgName} className="truncate text-base sm:text-xl font-bold text-slate-100 tracking-tight">{orgName}</h2>
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-0.5">
                 {subscriptionActive ? (
                   <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-green-500/10 text-green-400 border border-green-500/20">
                     Идэвхтэй: {new Date(subscription.subscriptionExpiry).toLocaleDateString()}
@@ -192,8 +196,11 @@ export default function Layout({ children }) {
             </div>
           </div>
 
-          <div className="flex items-center gap-3 relative">
-            <div className="flex max-w-[48vw] items-center gap-2 overflow-x-auto rounded-2xl border border-slate-700/60 bg-slate-800/70 p-1.5 shadow-sm sm:max-w-none">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3 relative">
+            <select aria-label="Өнгөний горим" value={ownerTheme} onChange={event => handleThemeChange(event.target.value)} className="h-11 w-20 rounded-xl border border-slate-700 bg-slate-800 px-2 text-xs text-slate-200 sm:hidden">
+              {OWNER_THEMES.map(theme => <option key={theme.id} value={theme.id}>{theme.name}</option>)}
+            </select>
+            <div className="hidden sm:flex items-center gap-2 rounded-2xl border border-slate-700/60 bg-slate-800/70 p-1.5 shadow-sm">
               <div className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-amber-400 sm:flex">
                 <Palette className="h-4 w-4" />
               </div>
@@ -245,7 +252,7 @@ export default function Layout({ children }) {
             </button>
 
             {showNotifications && (
-              <div className="absolute right-0 top-14 w-80 bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl p-4 z-50 text-sm">
+              <div className="absolute right-0 top-14 w-80 max-w-[calc(100vw-1.5rem)] bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl p-4 z-50 text-sm">
                 <div className="flex justify-between items-center border-b border-slate-800 pb-3 mb-3">
                   <h3 className="font-bold text-slate-200">Мэдэгдлүүд</h3>
                   <div className="flex gap-2">
@@ -349,7 +356,7 @@ export default function Layout({ children }) {
           </div>
         )}
 
-        <main className="flex-1 p-6 overflow-y-auto">
+        <main className="owner-content min-w-0 flex-1 p-3 sm:p-6">
           {children}
         </main>
         <ReservationDetailsDialog ref={reservationDetailsRef} socket={socket} />

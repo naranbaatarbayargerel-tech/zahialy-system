@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import AdminLayout from '../../components/AdminLayout';
 import { adminApi } from '../../utils/api';
 import LocationPicker from '../../components/LocationPicker';
+import useScrollLock from '../../hooks/useScrollLock';
 import { Loader2, Check, Ban, Trash2, Plus, X, Edit } from 'lucide-react';
 
 const STATUS_LABELS = {
@@ -18,6 +19,7 @@ export default function AdminOrganizations() {
   const [error, setError] = useState('');
   const [actionLoading, setActionLoading] = useState({});
   const [showForm, setShowForm] = useState(false);
+  useScrollLock(showForm);
   const [editOrg, setEditOrg] = useState(null);
   const [form, setForm] = useState({
     name: '',
@@ -58,7 +60,12 @@ export default function AdminOrganizations() {
   };
 
   useEffect(() => {
-    fetchOrgs();
+    let active = true;
+    adminApi.getOrganizations()
+      .then(res => { if (active) setOrganizations(res.data || []); })
+      .catch(err => { if (active) setError(err.message); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
   }, []);
 
   const handleAction = async (id, action) => {
@@ -286,8 +293,8 @@ export default function AdminOrganizations() {
             <Loader2 className="w-10 h-10 text-lounge-yellow animate-spin" />
           </div>
         ) : (
-          <div className="rounded-2xl border border-lounge-border overflow-hidden">
-            <table className="w-full text-sm">
+          <div role="region" aria-label="Байгууллагын хүснэгт" tabIndex={0} className="max-w-full rounded-2xl border border-lounge-border overflow-x-auto">
+            <table className="w-full min-w-[640px] text-sm">
               <thead className="bg-lounge-card text-lounge-muted text-xs uppercase">
                 <tr>
                   <th className="text-left p-4">Нэр</th>

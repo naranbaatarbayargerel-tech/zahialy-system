@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { api } from '../utils/api';
 import { useSocket } from '../context/SocketContext';
+import useScrollLock from '../hooks/useScrollLock';
 import { Plus, Edit3, Trash2, Users2, Info, X, Loader2, Table as TableIcon } from 'lucide-react';
 
 export default function TableManagement() {
@@ -10,6 +11,7 @@ export default function TableManagement() {
   
   // Form State
   const [showModal, setShowModal] = useState(false);
+  useScrollLock(showModal);
   const [editingId, setEditingId] = useState(null);
   const [tableNumber, setTableNumber] = useState('');
   const [capacity, setCapacity] = useState('');
@@ -18,20 +20,16 @@ export default function TableManagement() {
   const [customStatusLabel, setCustomStatusLabel] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  const fetchTables = async () => {
-    try {
-      const res = await api.getTables();
-      setTables(res.data);
-    } catch (err) {
-      console.error('Tables fetch error:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
+  useEffect(() => {
+    let active = true;
+    api.getTables()
+      .then(res => { if (active) setTables(res.data || []); })
+      .catch(err => console.error('Tables fetch error:', err))
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
-    fetchTables();
-
     if (!socket) return;
 
     // Real-time table updates
@@ -192,7 +190,7 @@ export default function TableManagement() {
           <p className="text-slate-500 text-sm">Баруун дээд булан дахь товчоор шинэ ширээ үүсгэнэ үү.</p>
         </div>
       ) : (
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-6">
           {tables.map((t) => (
             <div 
               key={t.id} 
@@ -254,7 +252,7 @@ export default function TableManagement() {
       {/* CRUD Modal */}
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
-          <div className="w-full max-w-md bg-slate-900 border border-slate-800 p-6 rounded-2xl shadow-2xl">
+          <div className="w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto bg-slate-900 border border-slate-800 p-4 sm:p-6 rounded-2xl shadow-2xl">
             <div className="flex justify-between items-center mb-6">
               <h3 className="text-lg font-bold text-slate-100">
                 {editingId ? 'Ширээний мэдээлэл засах' : 'Шинэ ширээ нэмэх'}

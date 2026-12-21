@@ -28,10 +28,10 @@ export default function AdminLogin() {
   };
 
   return (
-    <div className="min-h-screen bg-lounge-black flex items-center justify-center px-4">
+    <div className="relative min-h-dvh overflow-hidden bg-lounge-black flex items-center justify-center px-4 py-6">
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-96 h-96 bg-lounge-yellow/5 blur-[120px] rounded-full" />
 
-      <div className="w-full max-w-md bg-lounge-card border border-lounge-border p-8 rounded-3xl relative z-10">
+      <div className="w-full max-w-md bg-lounge-card border border-lounge-border p-5 sm:p-8 rounded-3xl relative z-10">
         <div className="text-center mb-8">
           <div className="inline-flex p-3 rounded-2xl bg-lounge-yellow/10 text-lounge-yellow border border-lounge-yellow/20 mb-4">
             <Shield className="w-6 h-6" />
