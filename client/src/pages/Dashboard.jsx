@@ -1,6 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { api } from '../utils/api';
 import { useSocket } from '../context/SocketContext';
+import ReservationDetailsDialog from '../components/ReservationDetailsDialog';
 import { Check, X, CheckCircle, Calendar, Clock, Phone, Mail, Search, Users2, Table, BadgeAlert, Loader2 } from 'lucide-react';
 
 export default function Dashboard() {
@@ -11,12 +12,13 @@ export default function Dashboard() {
   const [filterStatus, setFilterStatus] = useState('all'); // all, pending, confirmed, completed, cancelled
   const [searchQuery, setSearchQuery] = useState('');
   const [actionLoading, setActionLoading] = useState({});
+  const detailsRef = useRef(null);
 
 
   const fetchReservations = async () => {
     try {
       const res = await api.getReservations();
-      setReservations(res.data);
+      setReservations(Array.isArray(res.data) ? res.data : []);
     } catch (err) {
       console.error('Reservations fetch error:', err);
     } finally {
@@ -25,8 +27,15 @@ export default function Dashboard() {
   };
 
   useEffect(() => {
-    fetchReservations();
+    let active = true;
+    api.getReservations()
+      .then(res => { if (active) setReservations(Array.isArray(res.data) ? res.data : []); })
+      .catch(err => console.error('Reservations fetch error:', err))
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, []);
 
+  useEffect(() => {
     if (!socket) return;
 
     // Listen to real-time events to update board
@@ -39,7 +48,7 @@ export default function Dashboard() {
     };
 
     const handleStatusChanged = (updatedRes) => {
-      setReservations(prev => prev.map(r => r.id === updatedRes.id ? updatedRes : r));
+      setReservations(prev => prev.map(r => r.id === updatedRes.id ? { ...r, ...updatedRes } : r));
     };
 
     socket.on('reservation:new', handleNewReservation);
@@ -104,9 +113,9 @@ export default function Dashboard() {
     if (searchQuery) {
       const q = searchQuery.toLowerCase();
       return (
-        res.guestName.toLowerCase().includes(q) ||
-        res.guestPhone.includes(q) ||
-        res.guestEmail.toLowerCase().includes(q) ||
+        String(res.guestName || '').toLowerCase().includes(q) ||
+        String(res.guestPhone || '').includes(q) ||
+        String(res.guestEmail || '').toLowerCase().includes(q) ||
         (res.table?.tableNumber && res.table.tableNumber.toLowerCase().includes(q))
       );
     }
@@ -299,18 +308,19 @@ export default function Dashboard() {
                   <div className="flex items-center gap-2">
                     <Phone className="w-4 h-4 text-slate-500" />
                     <span className="text-slate-400 font-medium">Утас:</span>
-                    <strong className="text-slate-200">{res.guestPhone}</strong>
+                    <a href={`tel:${res.guestPhone}`} className="text-amber-400 font-bold underline">{res.guestPhone || 'Мэдээлэлгүй'}</a>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="col-span-2 flex min-w-0 items-center gap-2">
                     <Mail className="w-4 h-4 text-slate-500" />
                     <span className="text-slate-400 font-medium">Имэйл:</span>
-                    <strong className="text-slate-200 truncate max-w-[150px]">{res.guestEmail}</strong>
+                    <a href={`mailto:${res.guestEmail}`} className="min-w-0 break-all text-amber-300 underline">{res.guestEmail || 'Мэдээлэлгүй'}</a>
                   </div>
                 </div>
               </div>
 
               {/* Action Buttons */}
+              <button type="button" onClick={() => detailsRef.current?.open(res.id)} className="mt-3 w-full rounded-xl border border-slate-700 px-4 py-2.5 text-sm font-bold text-amber-400 hover:bg-slate-800">Захиалгын дэлгэрэнгүй</button>
               <div className="flex gap-3 mt-4 pt-2">
                 {res.status === 'pending' && (
                   <>
@@ -361,6 +371,7 @@ export default function Dashboard() {
           ))}
         </div>
       )}
+      <ReservationDetailsDialog ref={detailsRef} socket={socket} />
     </div>
   );
 }

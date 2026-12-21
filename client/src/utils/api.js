@@ -197,6 +197,7 @@ export const api = {
       body: JSON.stringify({ currentPassword, newPassword }),
     }),
   getReservations: () => request('/owner/reservations'),
+  getReservation: (id) => request(`/owner/reservations/${id}`),
   confirmReservation: (id) => request(`/owner/reservations/${id}/confirm`, { method: 'PUT' }),
   cancelReservation: (id) => request(`/owner/reservations/${id}/cancel`, { method: 'PUT' }),
   completeReservation: (id) => request(`/owner/reservations/${id}/complete`, { method: 'PUT' }),

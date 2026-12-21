@@ -25,6 +25,11 @@ async function ownerReservations(req, res) {
   res.json({ data });
 }
 
+async function ownerReservation(req, res) {
+  const data = await reservationService.getOwnerReservation(req.user.organizationId, req.params.id);
+  res.json({ data });
+}
+
 async function updateOwnerReservation(req, res, status) {
   const data = await reservationService.updateOwnerReservationStatus({
     reservationId: req.params.id,
@@ -56,6 +61,7 @@ module.exports = {
   verifyOtp: asyncHandler(verifyOtp),
   createReservation: asyncHandler(createReservation),
   ownerReservations: asyncHandler(ownerReservations),
+  ownerReservation: asyncHandler(ownerReservation),
   confirmOwnerReservation: asyncHandler(confirmOwnerReservation),
   cancelOwnerReservation: asyncHandler(cancelOwnerReservation),
   completeOwnerReservation: asyncHandler(completeOwnerReservation),

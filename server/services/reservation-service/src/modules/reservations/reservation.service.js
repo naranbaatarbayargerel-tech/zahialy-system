@@ -471,10 +471,21 @@ async function getOwnerReservations(organizationId) {
   });
 }
 
+async function getOwnerReservation(organizationId, reservationId) {
+  const id = Number(reservationId);
+  if (!Number.isSafeInteger(id) || id < 1) throw httpError(400, 'Invalid reservation ID.');
+  const reservation = await prisma.reservation.findFirst({
+    where: { id, organizationId }, include: { table: true },
+  });
+  if (!reservation) throw httpError(404, 'Захиалга олдсонгүй.');
+  return reservation;
+}
+
 module.exports = {
   sendReservationOtp,
   createReservation,
   verifyReservationOtp,
   updateOwnerReservationStatus,
   getOwnerReservations,
+  getOwnerReservation,
 };

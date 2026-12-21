@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Navigate, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useSocket } from '../context/SocketContext';
 import { api } from '../utils/api';
+import ReservationDetailsDialog from './ReservationDetailsDialog';
 import { AlertTriangle, BarChart3, Bell, BellRing, CreditCard, Images, LayoutDashboard, LogOut, Menu, Palette, Table2, Users, UtensilsCrossed, Wifi, WifiOff, X } from 'lucide-react';
 
 const OWNER_THEMES = [
@@ -12,6 +13,7 @@ const OWNER_THEMES = [
 
 export default function Layout({ children }) {
   const {
+    socket,
     notifications,
     spotlightNotification,
     unreadCount,
@@ -22,6 +24,7 @@ export default function Layout({ children }) {
   } = useSocket();
   const [showNotifications, setShowNotifications] = useState(false);
   const [subscription, setSubscription] = useState(null);
+  const reservationDetailsRef = useRef(null);
   const [currentTime, setCurrentTime] = useState(() => Date.now());
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [ownerTheme, setOwnerTheme] = useState(() => {
@@ -48,6 +51,12 @@ export default function Layout({ children }) {
   const subscriptionActive = subscription?.isApproved && subscription.subscriptionStatus === 'active' &&
     new Date(subscription.subscriptionExpiry).getTime() > currentTime;
 
+  useEffect(() => {
+    const open = event => reservationDetailsRef.current?.open(event.detail?.id);
+    window.addEventListener('owner:reservation-open', open);
+    return () => window.removeEventListener('owner:reservation-open', open);
+  }, []);
+
   const handleLogout = () => {
     localStorage.removeItem('owner_token');
     localStorage.removeItem('owner_user');
@@ -59,10 +68,12 @@ export default function Layout({ children }) {
     localStorage.setItem('owner_theme', themeId);
   };
 
-  const openSpotlightReservation = () => {
+  const openReservationNotification = (notification) => {
+    setShowNotifications(false);
     dismissSpotlight();
     markAllAsRead();
-    navigate('/dashboard');
+    if (notification?.data?.id) reservationDetailsRef.current?.open(notification.data.id);
+    else navigate('/dashboard');
   };
 
   const requestBrowserNotifications = () => {
@@ -208,6 +219,7 @@ export default function Layout({ children }) {
             </div>
 
             <button
+              aria-label="Мэдэгдэл нээх"
               onClick={() => {
                 requestBrowserNotifications();
                 setShowNotifications(!showNotifications);
@@ -247,7 +259,7 @@ export default function Layout({ children }) {
                     <p className="text-slate-500 text-center py-4 text-xs">Мэдэгдэл байхгүй байна.</p>
                   ) : (
                     notifications.map((notification) => (
-                      <div key={notification.id} className="p-3 rounded-xl bg-slate-800/40 border border-slate-800 flex flex-col gap-1">
+                      <button type="button" key={notification.id} onClick={() => openReservationNotification(notification)} className="w-full p-3 text-left rounded-xl bg-slate-800/40 border border-slate-800 hover:border-amber-500/50 focus-visible:outline-amber-400 flex flex-col gap-1">
                         <div className="flex justify-between items-start">
                           <span className={`font-semibold text-xs ${
                             notification.type === 'success'
@@ -261,7 +273,9 @@ export default function Layout({ children }) {
                           </span>
                         </div>
                         <p className="text-xs text-slate-300 leading-normal">{notification.message}</p>
-                      </div>
+                        {notification.data?.guestPhone && <p className="text-xs font-semibold text-slate-200">Утас: {notification.data.guestPhone}</p>}
+                        <span className="mt-1 text-xs font-bold text-amber-400">Дэлгэрэнгүй харах →</span>
+                      </button>
                     ))
                   )}
                 </div>
@@ -285,7 +299,7 @@ export default function Layout({ children }) {
 
               <button
                 type="button"
-                onClick={openSpotlightReservation}
+                onClick={() => openReservationNotification(spotlightNotification)}
                 className="w-full p-5 pr-11 text-left"
               >
                 <div className="flex items-start gap-4">
@@ -303,7 +317,7 @@ export default function Layout({ children }) {
                       {spotlightNotification.message}
                     </p>
                     <p className="mt-3 text-xs font-bold text-amber-300">
-                      Дараад захиалгын самбар руу орох
+                      Дараад захиалагчийн мэдээлэл харах
                     </p>
                   </div>
                 </div>
@@ -338,6 +352,7 @@ export default function Layout({ children }) {
         <main className="flex-1 p-6 overflow-y-auto">
           {children}
         </main>
+        <ReservationDetailsDialog ref={reservationDetailsRef} socket={socket} />
       </div>
     </div>
   );

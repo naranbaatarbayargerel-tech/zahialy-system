@@ -4,8 +4,10 @@ import { api, SOCKET_URL } from '../utils/api';
 
 const SocketContext = createContext(null);
 
+// eslint-disable-next-line react-refresh/only-export-components -- Shared context hook is intentionally exported with its provider.
 export const useSocket = () => useContext(SocketContext);
 
+// eslint-disable-next-line react-refresh/only-export-components -- Notification sound is also used by existing consumers.
 export function playNotificationSound() {
   try {
     const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -71,11 +73,16 @@ export const SocketProvider = ({ children }) => {
       if (!('Notification' in window) || Notification.permission !== 'granted') return;
 
       try {
-        new Notification(notification.title, {
+        const browserNotification = new Notification(notification.title, {
           body: notification.message,
           tag: `reservation-${notification.data?.id || notification.id}`,
           requireInteraction: false,
         });
+        browserNotification.onclick = () => {
+          window.focus();
+          window.dispatchEvent(new CustomEvent('owner:reservation-open', { detail: { id: notification.data?.id } }));
+          browserNotification.close();
+        };
       } catch (err) {
         console.error('Browser notification error:', err);
       }
@@ -136,6 +143,7 @@ export const SocketProvider = ({ children }) => {
     });
 
     newSocket.on('connect', () => {
+      setSocket(newSocket);
       setConnected(true);
       newSocket.emit('organization:join', orgId);
     });
@@ -181,7 +189,6 @@ export const SocketProvider = ({ children }) => {
       setUnreadCount((prev) => prev + 1);
     });
 
-    setSocket(newSocket);
     syncReservationsAsFallback({ initialize: true }).then(() => {
       if (active) pollTimer = window.setInterval(() => syncReservationsAsFallback(), 12000);
     });
