@@ -1,4 +1,6 @@
-const PROD_GATEWAY_URL = 'https://lounge-gateway.onrender.com';
+import { withRequestDeadline } from './requestDeadline';
+
+const PROD_GATEWAY_URL = 'https://zahialy-gateway.onrender.com';
 const configuredApiUrl = import.meta.env.VITE_API_URL;
 const configuredSocketUrl = import.meta.env.VITE_SOCKET_URL || configuredApiUrl;
 
@@ -10,7 +12,7 @@ function resolveServiceUrl(configuredUrl, fallbackUrl) {
   return configuredUrl || fallbackUrl;
 }
 
-const API_URL = resolveServiceUrl(configuredApiUrl, import.meta.env.PROD ? PROD_GATEWAY_URL : '/api');
+const API_URL = resolveServiceUrl(configuredApiUrl, '/api');
 const SOCKET_URL =
   resolveServiceUrl(configuredSocketUrl, import.meta.env.PROD ? PROD_GATEWAY_URL : window.location.origin);
 
@@ -50,9 +52,23 @@ function sleep(ms, signal) {
 }
 
 export async function request(path, options = {}) {
+  try {
+    return await withRequestDeadline(signal => performRequest(path, { ...options, signal }),
+      options.timeoutMs || 30000, options.signal);
+  } catch (error) {
+    if (error.name === 'TimeoutError') {
+      const message = path === '/owner/register'
+        ? 'Бүртгэлийн хариу хүлээх хугацаа хэтэрлээ. Бүртгэл үүсгэсэн бол нэвтэрч үргэлжлүүлнэ үү.'
+        : 'Сервер хариу өгөх хугацаа хэтэрлээ. Түр хүлээгээд дахин оролдоно уу.';
+      throw new Error(message, { cause: error });
+    }
+    throw error;
+  }
+}
+
+async function performRequest(path, options) {
   const tokenKey = options.tokenKey === undefined ? 'owner_token' : options.tokenKey;
   const token = tokenKey ? localStorage.getItem(tokenKey) : null;
-  const timeoutMs = options.timeoutMs || 30000;
   const headers = {
     'Content-Type': 'application/json',
     ...options.headers,
@@ -66,8 +82,7 @@ export async function request(path, options = {}) {
   const method = (options.method || 'GET').toUpperCase();
   const isIdempotent = method === 'GET' || method === 'HEAD';
   const maxRetries = options.maxRetries ?? MAX_TRANSIENT_RETRIES;
-  const deadline = AbortSignal.timeout(timeoutMs);
-  const signal = options.signal ? AbortSignal.any([options.signal, deadline]) : deadline;
+  const signal = options.signal;
 
   for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
     let response;
@@ -163,6 +178,8 @@ export const publicApi = {
 };
 
 export const api = {
+  warmRegistration: () => request('/health/auth', { tokenKey: null, timeoutMs: 20000, maxRetries: 0 }),
+  warmPayment: () => request('/health/payments', { tokenKey: null, timeoutMs: 20000, maxRetries: 0 }),
   login: (email, password) =>
     request('/owner/login', {
       method: 'POST',
@@ -206,24 +223,19 @@ export const api = {
   deleteStaff: (id) => request(`/owner/staff/${id}`, { method: 'DELETE' }),
   getStatistics: (range = '7d') => request(`/owner/statistics?range=${range}`),
   getSubscription: () => request('/owner/subscription'),
-  createQpayInvoice: (amount, planType, periodDays = 30) =>
+  createQpayInvoice: () =>
     request('/payments/qpay/create-invoice', {
       method: 'POST',
-      body: JSON.stringify({ amount, planType, periodDays }),
+      body: JSON.stringify({}),
     }),
-  createQpayInvoiceWithToken: (token, amount, planType, periodDays = 30) =>
+  createQpayInvoiceWithToken: (token) =>
     request('/payments/qpay/create-invoice', {
       method: 'POST',
-      body: JSON.stringify({ amount, planType, periodDays }),
+      body: JSON.stringify({}),
       tokenKey: null,
       headers: {
         Authorization: `Bearer ${token}`,
       },
-    }),
-  simulateQpayPayment: (paymentId, status) =>
-    request('/payments/webhook/qpay', {
-      method: 'POST',
-      body: JSON.stringify({ paymentId, status }),
     }),
   checkQpayStatus: (paymentId) =>
     request(`/payments/qpay/status/${paymentId}`),

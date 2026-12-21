@@ -2,11 +2,11 @@
   "rewrites": [
     {
       "source": "/api/(.*)",
-      "destination": "https://lounge-gateway.onrender.com/$1"
+      "destination": "https://zahialy-gateway.onrender.com/$1"
     },
     {
       "source": "/socket.io/(.*)",
-      "destination": "https://lounge-gateway.onrender.com/socket.io/$1"
+      "destination": "https://zahialy-gateway.onrender.com/socket.io/$1"
     },
     {
       "source": "/(.*)",

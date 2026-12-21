@@ -25,7 +25,10 @@ export default function Login() {
       localStorage.setItem('owner_token', token);
       localStorage.setItem('owner_user', JSON.stringify(owner));
 
-      window.location.href = '/dashboard';
+      const organization = owner.organization;
+      const active = organization?.isApproved && organization.subscriptionStatus === 'active' &&
+        new Date(organization.subscriptionExpiry).getTime() > Date.now();
+      window.location.href = active ? '/dashboard' : '/subscription';
     } catch (err) {
       setError(err.message || 'Нэвтрэхэд алдаа гарлаа. Мэдээллээ шалгана уу.');
       setLoading(false);

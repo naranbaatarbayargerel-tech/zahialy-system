@@ -4,6 +4,7 @@ const generateOtp = require("../../utils/genrateOtp");
 const sendEmail = require("../../utils/sendEmail");
 const { emitToOrganization } = require("../../socket");
 const { createReservationNotification } = require("../notification/notification.service");
+const { requireBookingAccess } = require('../../utils/subscription');
 
 function parseDateTime(date, timeOrDateTime) {
   if (!date || !timeOrDateTime) return null;
@@ -197,6 +198,7 @@ async function createReservation(payload) {
   const data = parseReservationPayload(payload);
 
   const reservation = await prisma.$transaction(async (tx) => {
+    await requireBookingAccess(tx, data.organizationId);
     const lockedTables = await tx.$queryRaw`
       SELECT *
       FROM tables
@@ -308,6 +310,8 @@ async function verifyReservationOtp({ email, code, reservationId }) {
       throw httpError(400, "Энэ захиалгыг баталгаажуулах боломжгүй байна.");
     }
 
+    await requireBookingAccess(tx, existingReservation.organizationId);
+
     if (existingReservation.status === "confirmed") {
       await tx.verificationCode.update({
         where: { id: verificationCode.id },
@@ -399,6 +403,7 @@ async function updateOwnerReservationStatus({ reservationId, organizationId, sta
   }
 
   const reservation = await prisma.$transaction(async (tx) => {
+    await requireBookingAccess(tx, organizationId);
     const existingReservation = await tx.reservation.findFirst({
       where: {
         id: parsedReservationId,

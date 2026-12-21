@@ -76,14 +76,13 @@ const initialRegisterForm = {
 };
 
 const ownerPlans = [
-  { name: 'Start owner access', amount: 50000, periodDays: 30, description: '30 хоногийн owner access' },
-  { name: 'Pro owner access', amount: 120000, periodDays: 30, description: '30 хоногийн pro owner access' },
-  { name: 'Annual owner access', amount: 990000, periodDays: 365, description: 'Бүтэн жилийн owner access' },
+  { name: 'monthly', amount: 50000, description: '1 сарын эрх — 50,000₮' },
 ];
 
 export default function About() {
   const [heroIndex, setHeroIndex] = useState(0);
-  const [portalView, setPortalView] = useState('info');
+  const [portalView, setPortalView] = useState(() =>
+    new URLSearchParams(window.location.search).get('owner_login') === 'true' ? 'login' : 'info');
   const [portalMode, setPortalMode] = useState(null);
   const [portalError, setPortalError] = useState('');
   const [portalSuccess, setPortalSuccess] = useState('');
@@ -106,23 +105,25 @@ export default function About() {
     const params = new URLSearchParams(window.location.search);
 
     if (params.get('owner_login') === 'true') {
-      setPortalView('login');
       window.history.replaceState({}, '', window.location.pathname);
     }
   }, []);
 
-  // QPay is paid inline (no redirect away from this page), so confirmation
-  // is polling-based: while an invoice is showing, keep re-checking with
-  // QPay itself until it reports paid, then log the new owner straight in -
-  // same auto-renew trigger as SubscriptionInfo.jsx (paying sets the
-  // organization's subscriptionStatus/expiry from the payment's own
-  // periodEnd, see payment.service.js's activatePayment()).
+  useEffect(() => {
+    if (portalView === 'register') {
+      api.warmRegistration().catch(() => {});
+      api.warmPayment().catch(() => {});
+    }
+  }, [portalView]);
+
+  // Only the payment service's QPay verification can activate access.
   useEffect(() => {
     const token = pendingOwner?.token || sessionStorage.getItem('pending_owner_token');
     if (!invoice || !token) return undefined;
 
     let active = true;
-    const interval = window.setInterval(async () => {
+    let timer;
+    const check = async () => {
       try {
         const res = await api.checkQpayStatusWithToken(token, invoice.payment.id);
         if (!active) return;
@@ -134,24 +135,30 @@ export default function About() {
           };
           sessionStorage.removeItem('pending_owner_token');
           sessionStorage.removeItem('pending_owner_email');
-          saveOwnerSession({ token: owner.token, owner: owner.owner });
+          saveOwnerSession({ token: owner.token, owner: owner.owner || JSON.parse(localStorage.getItem('owner_user') || '{}') }, true);
+          return;
         }
       } catch (error) {
-        console.error('QPay төлбөрийн төлөв шалгахад алдаа гарлаа:', error.message);
+        if (active) setPortalError(error.message);
       }
-    }, 3000);
+      if (active) timer = window.setTimeout(check, 5000);
+    };
+    timer = window.setTimeout(check, 3000);
 
     return () => {
       active = false;
-      window.clearInterval(interval);
+      window.clearTimeout(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [invoice]);
 
-  function saveOwnerSession(data) {
+  function saveOwnerSession(data, verifiedPaid = false) {
     localStorage.setItem('owner_token', data.token);
     localStorage.setItem('owner_user', JSON.stringify(data.owner));
-    window.location.href = '/dashboard';
+    const organization = data.owner?.organization;
+    const active = organization?.isApproved && organization.subscriptionStatus === 'active' &&
+      new Date(organization.subscriptionExpiry).getTime() > Date.now();
+    window.location.href = verifiedPaid || active ? '/dashboard' : '/subscription';
   }
 
   const handleOwnerLogin = async (event) => {
@@ -180,14 +187,13 @@ export default function About() {
       const longitude = Number(registerForm.longitude);
       const address = String(registerForm.address || '').trim() || `Map location ${latitude.toFixed(5)}, ${longitude.toFixed(5)}`;
 
-      await api.registerOwner({
+      const response = await api.registerOwner({
         ...registerForm,
         address,
         latitude,
         longitude,
       });
 
-      const response = await api.login(registerForm.email, registerForm.password);
       const pending = {
         token: response.data.token,
         email: registerForm.email,
@@ -195,6 +201,8 @@ export default function About() {
       };
 
       setPendingOwner(pending);
+      localStorage.setItem('owner_token', pending.token);
+      localStorage.setItem('owner_user', JSON.stringify(pending.owner));
       sessionStorage.setItem('pending_owner_token', pending.token);
       sessionStorage.setItem('pending_owner_email', pending.email);
       setLoginForm({ email: registerForm.email, password: '' });
@@ -224,12 +232,7 @@ export default function About() {
     setPortalSuccess('');
 
     try {
-      const response = await api.createQpayInvoiceWithToken(
-        token,
-        selectedPlan.amount,
-        selectedPlan.name,
-        selectedPlan.periodDays,
-      );
+      const response = await api.createQpayInvoiceWithToken(token);
       setInvoice(response.data);
     } catch (error) {
       setPortalError(error.message || 'QPay төлбөр үүсгэхэд алдаа гарлаа.');
@@ -279,7 +282,7 @@ export default function About() {
               <TermsAgreementStep
                 agreed={termsAgreed}
                 setAgreed={setTermsAgreed}
-                onContinue={() => showPortal('payment')}
+                onContinue={() => { showPortal('payment'); handleOwnerQpayPayment(); }}
                 onBack={() => showPortal('register')}
               />
             ) : portalView === 'payment' ? (
@@ -507,11 +510,7 @@ function QpayAccessStep({ plans, selectedPlan, setSelectedPlan, loading, invoice
         <div className="flex flex-col items-center gap-4">
           <div className="bg-white p-3">
             <img
-              src={
-                invoice.qrImage
-                  ? `data:image/png;base64,${invoice.qrImage}`
-                  : `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(invoice.qrText)}`
-              }
+              src={`data:image/png;base64,${invoice.qrImage}`}
               alt="QPay QR"
               className="h-44 w-44"
             />
@@ -524,6 +523,11 @@ function QpayAccessStep({ plans, selectedPlan, setSelectedPlan, loading, invoice
           <div className="flex items-center gap-2 text-xs font-semibold text-[#d0c5af]">
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
             Төлбөр хүлээгдэж байна...
+          </div>
+          <div className="flex flex-wrap justify-center gap-2">
+            {(invoice.urls || []).filter(bank => /^(https?:\/\/|[a-z][a-z0-9+.-]*:\/\/)/i.test(bank.link || '') && !/^(javascript|data):/i.test(bank.link)).map(bank => (
+              <a key={bank.link} href={bank.link} className="border border-[#3d372e] px-3 py-2 text-xs text-[#f2ca50]">{bank.description || bank.name}</a>
+            ))}
           </div>
         </div>
 

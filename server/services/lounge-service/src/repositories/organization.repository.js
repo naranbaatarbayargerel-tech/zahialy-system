@@ -44,6 +44,7 @@ function findNearby({ parsedLat, parsedLng, radiusMeters, search, requestedTable
       WHERE
         o.is_approved = true
         AND o.subscription_status = 'active'
+        AND o.subscription_expiry > now()
         AND (${search}::text IS NULL OR o.name ILIKE ${search} ESCAPE ${likeEscape} OR o.address ILIKE ${search} ESCAPE ${likeEscape})
         AND (${requestedTableType}::"TableType" IS NULL OR EXISTS (
           SELECT 1 FROM tables ft

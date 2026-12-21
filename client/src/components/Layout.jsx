@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { Navigate, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useSocket } from '../context/SocketContext';
 import { api } from '../utils/api';
 import { AlertTriangle, BarChart3, Bell, BellRing, CreditCard, Images, LayoutDashboard, LogOut, Menu, Palette, Table2, Users, UtensilsCrossed, Wifi, WifiOff, X } from 'lucide-react';
@@ -22,6 +22,7 @@ export default function Layout({ children }) {
   } = useSocket();
   const [showNotifications, setShowNotifications] = useState(false);
   const [subscription, setSubscription] = useState(null);
+  const [currentTime, setCurrentTime] = useState(() => Date.now());
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [ownerTheme, setOwnerTheme] = useState(() => {
     const savedTheme = localStorage.getItem('owner_theme');
@@ -34,10 +35,18 @@ export default function Layout({ children }) {
   const orgName = user.organization?.name || 'Миний Lounge';
 
   useEffect(() => {
-    api.getSubscription()
-      .then((res) => setSubscription(res.data.organization))
+    let active = true;
+    const refresh = () => api.getSubscription()
+      .then((res) => { if (active) setSubscription(res.data.organization); })
       .catch((err) => console.error('Subscription мэдээлэл авахад алдаа гарлаа:', err));
+    refresh();
+    window.addEventListener('owner:subscription-updated', refresh);
+    const timer = window.setInterval(() => { setCurrentTime(Date.now()); refresh(); }, 30000);
+    return () => { active = false; window.clearInterval(timer); window.removeEventListener('owner:subscription-updated', refresh); };
   }, [location.pathname]);
+
+  const subscriptionActive = subscription?.isApproved && subscription.subscriptionStatus === 'active' &&
+    new Date(subscription.subscriptionExpiry).getTime() > currentTime;
 
   const handleLogout = () => {
     localStorage.removeItem('owner_token');
@@ -82,8 +91,12 @@ export default function Layout({ children }) {
     { name: 'Зураг засах', path: '/gallery', icon: Images },
     { name: 'Ажилтны удирдлага', path: '/staff', icon: Users },
     { name: 'Статистик & тайлан', path: '/statistics', icon: BarChart3 },
-    { name: 'Subscription / Төлбөр', path: '/subscription', icon: CreditCard },
+    { name: 'Төлбөр төлөх / Эрх сунгах', path: '/subscription', icon: CreditCard },
   ];
+
+  if (subscription && !subscriptionActive && location.pathname !== '/subscription') {
+    return <Navigate to="/subscription" replace />;
+  }
 
   return (
     <div className="owner-theme min-h-screen bg-slate-950 text-slate-100 flex" data-owner-theme={ownerTheme}>
@@ -145,7 +158,7 @@ export default function Layout({ children }) {
             <div>
               <h2 className="text-xl font-bold text-slate-100 tracking-tight">{orgName}</h2>
               <div className="flex items-center gap-2 mt-0.5">
-                {subscription?.subscriptionStatus === 'active' ? (
+                {subscriptionActive ? (
                   <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-green-500/10 text-green-400 border border-green-500/20">
                     Идэвхтэй: {new Date(subscription.subscriptionExpiry).toLocaleDateString()}
                   </span>
@@ -299,7 +312,13 @@ export default function Layout({ children }) {
           </div>
         )}
 
-        {isExpiringSoon() && (
+        {subscription && !subscriptionActive && location.pathname !== '/subscription' && (
+          <div className="flex items-center justify-between gap-4 border-b border-red-500/20 bg-red-500/10 px-6 py-3">
+            <p className="text-sm text-red-300">Эрх түр хаалттай тул шинэ захиалга авах боломжгүй. 50,000₮ төлж 1 сараар сунгана уу.</p>
+            <button onClick={() => navigate('/subscription')} className="shrink-0 rounded-lg bg-amber-500 px-4 py-2 text-sm font-bold text-slate-950">Эрх сунгах</button>
+          </div>
+        )}
+        {subscriptionActive && isExpiringSoon() && (
           <div className="bg-amber-500/10 border-b border-amber-500/20 px-6 py-3 flex items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <AlertTriangle className="w-5 h-5 text-amber-500 shrink-0" />

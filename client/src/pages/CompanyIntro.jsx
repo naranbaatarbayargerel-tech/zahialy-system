@@ -65,12 +65,22 @@ export default function CompanyIntro() {
     return () => clearInterval(timer);
   }, []);
 
+  useEffect(() => {
+    if (mode === 'register') {
+      api.warmRegistration().catch(() => {});
+      api.warmPayment().catch(() => {});
+    }
+  }, [mode]);
+
   const activeSlide = HERO_SLIDES[slideIndex];
 
-  const saveOwnerSession = (data) => {
+  const saveOwnerSession = (data, registering = false) => {
     localStorage.setItem('owner_token', data.token);
     localStorage.setItem('owner_user', JSON.stringify(data.owner));
-    window.location.href = '/subscription';
+    const organization = data.owner.organization;
+    const active = organization?.isApproved && organization.subscriptionStatus === 'active' &&
+      new Date(organization.subscriptionExpiry).getTime() > Date.now();
+    window.location.href = registering ? '/subscription?checkout=1' : active ? '/dashboard' : '/subscription';
   };
 
   const handleLogin = async (event) => {
@@ -104,17 +114,14 @@ export default function CompanyIntro() {
       const longitude = Number(registerForm.longitude);
       const address = String(registerForm.address || '').trim() || `Map location ${latitude.toFixed(5)}, ${longitude.toFixed(5)}`;
 
-      await api.registerOwner({
+      const response = await api.registerOwner({
         ...registerForm,
         address,
         latitude,
         longitude,
       });
 
-      setLoginForm({ email: registerForm.email, password: '' });
-      setRegisterForm(INITIAL_REGISTER_FORM);
-      setMode('login');
-      setSuccess('Бүртгэл амжилттай. Одоо owner login хийж нэвтэрнэ үү.');
+      saveOwnerSession(response.data, true);
     } catch (registerError) {
       setError(registerError.message || 'Бүртгэл үүсгэхэд алдаа гарлаа.');
     } finally {

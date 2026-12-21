@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { reservationReady } = require('../src/controllers/health.controller');
+const { reservationReady, serviceReady } = require('../src/controllers/health.controller');
 
 function response() {
   return { statusCode: 200, headers: {}, setHeader(key, value) { this.headers[key] = value; },
@@ -23,4 +23,20 @@ test('unavailable upstream returns a useful 503 without forwarding an HTML error
   assert.equal(res.statusCode, 503);
   assert.equal(typeof res.body.message, 'string');
   assert.ok(!res.body.message.includes('<html>'));
+});
+
+test('registration warmup verifies the auth upstream and refuses the wrong service', async t => {
+  t.mock.method(global, 'fetch', async url => {
+    assert.equal(String(url), 'https://zahialy-auth-service.onrender.com/health');
+    return new Response(JSON.stringify({ status: 'ok', service: 'auth-service' }));
+  });
+  const check = serviceReady('auth-service', 'https://zahialy-auth-service.onrender.com');
+  const ok = response();
+  await check({}, ok);
+  assert.equal(ok.statusCode, 200);
+  assert.equal(ok.headers['Cache-Control'], 'no-store');
+  global.fetch = async () => new Response(JSON.stringify({ status: 'ok', service: 'gateway' }));
+  const wrong = response();
+  await check({}, wrong);
+  assert.equal(wrong.statusCode, 503);
 });

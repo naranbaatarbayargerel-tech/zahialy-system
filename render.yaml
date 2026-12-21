@@ -168,7 +168,7 @@ services:
       - key: QPAY_INVOICE_CODE
         sync: false
       - key: QPAY_CALLBACK_URL
-        value: https://lounge-payment-service.onrender.com/payments/webhook/qpay
+        value: https://zahialy-payment-service.onrender.com/payments/webhook/qpay
 
   # =========================
   # NOTIFICATION SERVICE

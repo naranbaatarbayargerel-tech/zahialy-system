@@ -237,7 +237,7 @@ async function ownerRegister(payload) {
       openingTime,
       closingTime,
       subscriptionStatus: "expired",
-      isApproved: true,
+      isApproved: false,
       exteriorImages: [],
       interiorImages: [],
     },

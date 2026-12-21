@@ -7,10 +7,10 @@ const dockerDefaults = {
 };
 
 const renderDefaults = {
-  auth: "https://lounge-auth-service.onrender.com",
+  auth: "https://zahialy-auth-service.onrender.com",
   lounge: "https://lounge-lounge-service.onrender.com",
   reservation: "https://lounge-reservation-service.onrender.com",
-  payment: "https://lounge-payment-service.onrender.com",
+  payment: "https://zahialy-payment-service.onrender.com",
   notification: "https://lounge-notification-service.onrender.com",
 };
 

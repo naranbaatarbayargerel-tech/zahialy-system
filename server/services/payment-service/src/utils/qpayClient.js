@@ -5,9 +5,10 @@ require("dotenv/config");
 // The token is cached in memory and re-fetched a little before it actually expires.
 let cachedToken = null;
 let cachedTokenExpiresAt = 0;
+let tokenRequest = null;
 
 function qpayBaseUrl() {
-  return (process.env.QPAY_BASE_URL || "https://merchant-sandbox.qpay.mn").trim().replace(/\/$/, "");
+  return (process.env.QPAY_BASE_URL || "https://merchant.qpay.mn").trim().replace(/\/$/, "");
 }
 
 function qpayConfigured() {
@@ -26,6 +27,7 @@ async function qpayFetch(path, { method = "GET", body, authorization }) {
       Authorization: authorization,
     },
     body: body ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.timeout(15000),
   });
 
   const text = await res.text();
@@ -56,9 +58,13 @@ async function fetchAccessToken() {
     authorization: `Basic ${basic}`,
   });
 
-  const expiresInSeconds = Number(data.expires_in) || 3600;
+  // Merchant V2 expires_in is an absolute Unix timestamp, not a duration.
+  const expiresAt = Number(data.expires_in) * 1000;
+  if (!data.access_token || !Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
+    throw new Error('QPay returned an invalid access token or expiry.');
+  }
   cachedToken = data.access_token;
-  cachedTokenExpiresAt = Date.now() + Math.max(expiresInSeconds - 60, 30) * 1000;
+  cachedTokenExpiresAt = expiresAt - 60000;
   return cachedToken;
 }
 
@@ -66,7 +72,8 @@ async function getAccessToken() {
   if (cachedToken && Date.now() < cachedTokenExpiresAt) {
     return cachedToken;
   }
-  return fetchAccessToken();
+  if (!tokenRequest) tokenRequest = fetchAccessToken().finally(() => { tokenRequest = null; });
+  return tokenRequest;
 }
 
 async function authorizedRequest(path, options = {}, { retryOn401 = true } = {}) {
@@ -74,7 +81,7 @@ async function authorizedRequest(path, options = {}, { retryOn401 = true } = {})
   try {
     return await qpayFetch(path, { ...options, authorization: `Bearer ${token}` });
   } catch (error) {
-    if (retryOn401 && error.status === 401) {
+    if (retryOn401 && [401, 403].includes(error.status)) {
       cachedToken = null;
       const freshToken = await getAccessToken();
       return qpayFetch(path, { ...options, authorization: `Bearer ${freshToken}` });

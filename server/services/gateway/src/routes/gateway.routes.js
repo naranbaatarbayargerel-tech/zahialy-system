@@ -7,6 +7,8 @@ const router = express.Router();
 
 router.get("/health", healthController.health);
 router.get("/health/reservations", healthController.reservationReady);
+router.get('/health/auth', healthController.serviceReady('auth-service', serviceUrls.auth));
+router.get('/health/payments', healthController.serviceReady('payment-service', serviceUrls.payment));
 
 router.use("/socket.io", socketProxy(serviceUrls.notification));
 
