@@ -18,15 +18,17 @@ jobs:
       - name: Ping every service's /health endpoint
         run: |
           urls=(
-            "https://lounge-gateway.onrender.com/health"
-            "https://lounge-auth-service.onrender.com/health"
-            "https://lounge-lounge-service.onrender.com/health"
-            "https://lounge-reservation-service.onrender.com/health"
-            "https://lounge-payment-service.onrender.com/health"
-            "https://lounge-notification-service.onrender.com/health"
+            "https://zahialy-gateway.onrender.com/health"
+            "https://zahialy-auth-service.onrender.com/health"
+            "https://zahialy-lounge-service.onrender.com/health"
+            "https://zahialy-reservation-service.onrender.com/health"
+            "https://zahialy-payment-service.onrender.com/health"
+            "https://zahialy-notification-service.onrender.com/health"
           )
+          failed=0
           for url in "${urls[@]}"; do
-            code=$(curl -s -o /dev/null -w "%{http_code}" -m 25 "$url" || echo "000")
+            code=$(curl -s -o /dev/null -w "%{http_code}" -m 60 "$url") || code="000"
             echo "$url -> $code"
+            if [ "$code" != "200" ]; then failed=1; fi
           done
-          exit 0
+          exit "$failed"

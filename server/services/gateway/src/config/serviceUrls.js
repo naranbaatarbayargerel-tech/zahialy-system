@@ -8,10 +8,10 @@ const dockerDefaults = {
 
 const renderDefaults = {
   auth: "https://zahialy-auth-service.onrender.com",
-  lounge: "https://lounge-lounge-service.onrender.com",
-  reservation: "https://lounge-reservation-service.onrender.com",
+  lounge: "https://zahialy-lounge-service.onrender.com",
+  reservation: "https://zahialy-reservation-service.onrender.com",
   payment: "https://zahialy-payment-service.onrender.com",
-  notification: "https://lounge-notification-service.onrender.com",
+  notification: "https://zahialy-notification-service.onrender.com",
 };
 
 const isRender = Boolean(process.env.RENDER || process.env.RENDER_SERVICE_ID);
