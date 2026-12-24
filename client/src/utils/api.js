@@ -12,7 +12,10 @@ function resolveServiceUrl(configuredUrl, fallbackUrl) {
   return configuredUrl || fallbackUrl;
 }
 
-const API_URL = resolveServiceUrl(configuredApiUrl, '/api');
+// Production HTTP requests use Vercel's rewrite so gateway edge errors remain
+// readable responses instead of cross-origin fetch failures. A stale build
+// variable must not bypass this route. WebSockets keep their separate URL.
+const API_URL = import.meta.env.PROD ? '/api' : resolveServiceUrl(configuredApiUrl, '/api');
 const SOCKET_URL =
   resolveServiceUrl(configuredSocketUrl, import.meta.env.PROD ? PROD_GATEWAY_URL : window.location.origin);
 
