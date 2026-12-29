@@ -21,13 +21,19 @@ function getClientKey(req) {
   return req.ip || req.socket?.remoteAddress || "unknown";
 }
 
-function rateLimiter(req, res, next) {
-  if (EXEMPT_PATHS.has(req.path)) {
-    return next();
-  }
+// X-Forwarded-For can be forged by the caller, so it must not be the only limit.
+// Behind Render, Cloudflare overwrites CF-Connecting-IP with the address that
+// really connected. That is Vercel for proxied traffic, shared by many users,
+// hence the much higher ceiling.
+const PEER_MAX_REQUESTS = Number(process.env.RATE_LIMIT_PEER_MAX_REQUESTS || 3000);
 
-  const now = Date.now();
-  const key = getClientKey(req);
+function getPeerKey(req) {
+  const cloudflareIp = process.env.RENDER && req.headers["cf-connecting-ip"];
+  return `peer:${cloudflareIp || req.socket?.remoteAddress || "unknown"}`;
+}
+
+// Returns how long the key stays blocked, or 0 when the request may pass.
+function retryAfterMs(key, max, now) {
   const record = visitors.get(key) || {
     count: 0,
     windowStart: now,
@@ -35,11 +41,7 @@ function rateLimiter(req, res, next) {
   };
 
   if (record.blockedUntil > now) {
-    const retryAfterSeconds = Math.ceil((record.blockedUntil - now) / 1000);
-    res.setHeader("Retry-After", String(retryAfterSeconds));
-    return res.status(429).json({
-      message: `Хэт олон хүсэлт илгээсэн байна. ${retryAfterSeconds} секундийн дараа дахин оролдоно уу.`,
-    });
+    return record.blockedUntil - now;
   }
 
   if (now - record.windowStart > WINDOW_MS) {
@@ -48,17 +50,34 @@ function rateLimiter(req, res, next) {
   }
 
   record.count += 1;
+  visitors.set(key, record);
 
-  if (record.count > MAX_REQUESTS) {
+  if (record.count > max) {
     record.blockedUntil = now + BLOCK_MS;
-    visitors.set(key, record);
-    res.setHeader("Retry-After", String(Math.ceil(BLOCK_MS / 1000)));
+    return BLOCK_MS;
+  }
+
+  return 0;
+}
+
+function rateLimiter(req, res, next) {
+  if (EXEMPT_PATHS.has(req.path)) {
+    return next();
+  }
+
+  const now = Date.now();
+  // The peer is checked first, so forged addresses cannot fill the map.
+  const waitMs = retryAfterMs(getPeerKey(req), PEER_MAX_REQUESTS, now)
+    || retryAfterMs(getClientKey(req), MAX_REQUESTS, now);
+
+  if (waitMs) {
+    const retryAfterSeconds = Math.ceil(waitMs / 1000);
+    res.setHeader("Retry-After", String(retryAfterSeconds));
     return res.status(429).json({
-      message: `Хэт олон хүсэлт илгээсэн тул таны хандалтыг ${Math.ceil(BLOCK_MS / 60000)} минут түр хаалаа.`,
+      message: `Хэт олон хүсэлт илгээсэн байна. ${retryAfterSeconds} секундийн дараа дахин оролдоно уу.`,
     });
   }
 
-  visitors.set(key, record);
   return next();
 }
 

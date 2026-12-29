@@ -48,7 +48,7 @@ services:
       - key: DATABASE_SSL_REJECT_UNAUTHORIZED
         value: "true"
       - key: JWT_SECRET
-        value: supersecretjwtkey
+        sync: false
       - key: JWT_EXPIRES_IN
         value: 7d
 
@@ -76,7 +76,7 @@ services:
       - key: DATABASE_SSL_REJECT_UNAUTHORIZED
         value: "true"
       - key: JWT_SECRET
-        value: supersecretjwtkey
+        sync: false
       - key: JWT_EXPIRES_IN
         value: 7d
       - key: TZ
@@ -106,7 +106,7 @@ services:
       - key: DATABASE_SSL_REJECT_UNAUTHORIZED
         value: "true"
       - key: JWT_SECRET
-        value: supersecretjwtkey
+        sync: false
       - key: JWT_EXPIRES_IN
         value: 7d
       # Configure a real email provider. Failed delivery returns 503 and
@@ -148,7 +148,7 @@ services:
       - key: DATABASE_SSL_REJECT_UNAUTHORIZED
         value: "true"
       - key: JWT_SECRET
-        value: supersecretjwtkey
+        sync: false
       - key: JWT_EXPIRES_IN
         value: 7d
       - key: STRIPE_CURRENCY

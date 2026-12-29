@@ -1,6 +1,7 @@
 const prisma = require("../../utils/prisma");
 const httpError = require("../../utils/httpError");
 const generateOtp = require("../../utils/genrateOtp");
+const createAttemptLimiter = require("../../utils/attemptLimiter");
 const sendEmail = require("../../utils/sendEmail");
 const { emitToOrganization } = require("../../socket");
 const { createReservationNotification } = require("../notification/notification.service");
@@ -49,6 +50,9 @@ function isPastDateTime(date) {
   return date.getTime() <= Date.now();
 }
 
+const otpSends = createAttemptLimiter({ max: 5, windowMs: 15 * 60 * 1000 });
+const otpGuesses = createAttemptLimiter({ max: 5, windowMs: 15 * 60 * 1000 });
+
 async function sendReservationOtp({ email, reservationId }) {
   const normalizedEmail = String(email || "").trim().toLowerCase();
   const parsedReservationId = reservationId ? Number(reservationId) : null;
@@ -79,6 +83,8 @@ async function sendReservationOtp({ email, reservationId }) {
       throw httpError(400, "Reservation email does not match.");
     }
   }
+
+  otpSends.consume(normalizedEmail);
 
   const code = generateOtp();
   const expiresAt = expiresInMinutes(5);
@@ -291,6 +297,8 @@ async function verifyReservationOtp({ email, code, reservationId }) {
     throw httpError(400, "Имэйл, код болон захиалгын ID шаардлагатай.");
   }
 
+  otpGuesses.consume(parsedReservationId);
+
   const reservation = await prisma.$transaction(async (tx) => {
     const verificationCode = await tx.verificationCode.findFirst({
       where: {
@@ -390,6 +398,8 @@ async function verifyReservationOtp({ email, code, reservationId }) {
     status: "reserved",
     reservationId: reservation.id,
   });
+
+  otpGuesses.reset(parsedReservationId);
 
   return reservation;
 }

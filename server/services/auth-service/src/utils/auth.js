@@ -1,8 +1,19 @@
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 
+// These values have been published in the repository, so anyone could use them
+// to sign an admin token. A deployed service refuses them.
+const PUBLIC_SECRETS = new Set(["dev-secret", "supersecretjwtkey", "change-this-secret"]);
+
 function jwtSecret() {
-  return process.env.JWT_SECRET || "dev-secret";
+  const secret = process.env.JWT_SECRET;
+  const deployed = Boolean(process.env.RENDER) || process.env.NODE_ENV === "production";
+
+  if (!secret || (deployed && PUBLIC_SECRETS.has(secret))) {
+    throw new Error("JWT_SECRET is missing or publicly known. Set a long random value.");
+  }
+
+  return secret;
 }
 
 function signToken(payload) {
