@@ -24,27 +24,7 @@ export default function Statistics() {
     fetchStats();
   }, [range]);
 
-  // Mocking trends data for charts since backend only returns aggregate counts
-  const generateTrendData = () => {
-    const limit = range === '30d' ? 30 : 7;
-    const list = [];
-    const baseVal = data?.totalReservations || 12;
-    for (let i = limit - 1; i >= 0; i--) {
-      const date = new Date();
-      date.setDate(date.getDate() - i);
-      const dayName = date.toLocaleDateString([], { weekday: 'short', day: 'numeric' });
-      // Calculate random but deterministic values based on total reservations
-      const val = Math.max(1, Math.round((baseVal / limit) * (1.2 + Math.sin(i) * 0.4) + (i % 3 === 0 ? 2 : 0)));
-      list.push({
-        name: dayName,
-        'Захиалгын тоо': val,
-        'Орлого (k₮)': Math.round(val * 45),
-      });
-    }
-    return list;
-  };
-
-  const trendData = data ? generateTrendData() : [];
+  const trendData = (data?.dailyReservations || []).map(day => ({ ...day, name: day.date.slice(5) }));
 
   return (
     <div className="space-y-6">
@@ -164,7 +144,7 @@ export default function Statistics() {
                       contentStyle={{ backgroundColor: '#0f172a', border: '1px solid #334155', borderRadius: '12px' }}
                       labelStyle={{ color: '#94a3b8', fontWeight: 'bold' }}
                     />
-                    <Area type="monotone" dataKey="Захиалгын тоо" stroke="#d97706" strokeWidth={2.5} fillOpacity={1} fill="url(#colorRes)" />
+                    <Area type="monotone" dataKey="reservations" name="Захиалгын тоо" stroke="#d97706" strokeWidth={2.5} fillOpacity={1} fill="url(#colorRes)" />
                   </AreaChart>
                 </ResponsiveContainer>
               </div>

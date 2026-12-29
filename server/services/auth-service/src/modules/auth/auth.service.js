@@ -3,95 +3,12 @@ const bcrypt = require("bcryptjs");
 const { signToken, verifyPassword } = require("../../utils/auth");
 const { isGmail, isStrongPassword, passwordRuleMessage } = require("../../utils/validation");
 const authRepository = require("../../repositories/auth.repository");
+const createAttemptLimiter = require("../../utils/attemptLimiter");
 
-const SEED_OWNER_PASSWORD = "Password123!";
-const SEED_OWNER_ORGANIZATIONS = [
-  "Skyline Lounge",
-  "Noir Social Club",
-  "Velvet Room",
-  "Amber Terrace",
-  "Mellow Garden",
-  "The Brass Bar",
-  "Aurora Lounge",
-  "Nomad Table",
-  "Crown & Smoke",
-  "Saffron Rooftop",
-  "Luna Bistro",
-  "Echo Lounge",
-  "Golden Hour",
-  "Urban Flame",
-  "Opal Room",
-  "Mint Social",
-  "Horizon Grill",
-  "Cedar Lounge",
-  "Ivory Table",
-  "Copper House",
-  "Jade Garden",
-  "Monarch Lounge",
-  "Naran Terrace",
-  "Pearl Bistro",
-  "Aria Lounge",
-  "Tempo Kitchen",
-  "Breeze Rooftop",
-  "Onyx Social",
-  "Lotus Lounge",
-  "Prime Table",
-];
-
-function seedOwnerEmailFromName(name) {
-  return `${String(name).toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, "")}@gmail.com`;
-}
-
-function seedOwnerEmail(ownerNumber) {
-  const organizationName = SEED_OWNER_ORGANIZATIONS[ownerNumber - 1];
-  return organizationName ? seedOwnerEmailFromName(organizationName) : null;
-}
-
-function seedOwnerNumber(email) {
-  const normalizedEmail = normalizeEmail(email);
-  const markerIndex = SEED_OWNER_ORGANIZATIONS.findIndex(
-    (organizationName) => seedOwnerEmailFromName(organizationName) === normalizedEmail
-  );
-
-  if (markerIndex !== -1) {
-    return markerIndex + 1;
-  }
-
-  const match = /^owner([1-9]|[12][0-9]|30)@(gmail\.com|loungebar\.mn)$/i.exec(normalizedEmail);
-  return match ? Number(match[1]) : null;
-}
-
-function legacySeedOwnerEmails(ownerNumber) {
-  return [`owner${ownerNumber}@gmail.com`, `owner${ownerNumber}@loungebar.mn`];
-}
+const loginAttempts = createAttemptLimiter({ max: 10, windowMs: 15 * 60 * 1000 });
 
 function normalizeEmail(email) {
   return String(email || "").trim().toLowerCase();
-}
-
-async function restoreSeedOwner({ ownerNumber, email, password }) {
-  if (!ownerNumber || password !== SEED_OWNER_PASSWORD) {
-    return null;
-  }
-
-  const organizationName = SEED_OWNER_ORGANIZATIONS[ownerNumber - 1];
-  if (!organizationName) {
-    return null;
-  }
-
-  const organization = await authRepository.findOrganizationByName(organizationName);
-  if (!organization) {
-    return null;
-  }
-
-  const hashedPassword = await bcrypt.hash(SEED_OWNER_PASSWORD, 10);
-  return authRepository.createManagerStaff({
-    organizationId: organization.id,
-    name: organization.name,
-    email: seedOwnerEmail(ownerNumber) || email,
-    phone: organization.phone || null,
-    password: hashedPassword,
-  });
 }
 
 async function ownerLogin({ email, password }) {
@@ -105,52 +22,15 @@ async function ownerLogin({ email, password }) {
     throw httpError(400, "Owner имэйл зөвхөн @gmail.com байх ёстой.");
   }
 
-  let staff = await authRepository.findManagerByEmail(normalizedEmail);
-  const ownerNumber = seedOwnerNumber(normalizedEmail);
-  const targetSeedEmail = ownerNumber ? seedOwnerEmail(ownerNumber) : null;
+  const attemptKey = `owner:${normalizedEmail}`;
+  loginAttempts.consume(attemptKey);
 
-  if (!staff && ownerNumber) {
-    const candidates = [targetSeedEmail, ...legacySeedOwnerEmails(ownerNumber)].filter(
-      (candidate, index, all) => candidate && candidate !== normalizedEmail && all.indexOf(candidate) === index
-    );
-    let legacyStaff = null;
-
-    for (const candidate of candidates) {
-      legacyStaff = await authRepository.findManagerByEmail(candidate);
-      if (legacyStaff) {
-        break;
-      }
-    }
-
-    if (legacyStaff && password === SEED_OWNER_PASSWORD) {
-      staff = await authRepository.updateStaffById(legacyStaff.id, {
-        name: legacyStaff.organization?.name || legacyStaff.name,
-        email: targetSeedEmail || normalizedEmail,
-        password: await bcrypt.hash(SEED_OWNER_PASSWORD, 10),
-        role: "manager",
-      });
-    }
-
-    if (!staff) {
-      staff = await restoreSeedOwner({ ownerNumber, email: normalizedEmail, password });
-    }
-  }
-
-  if (staff && ownerNumber && password === SEED_OWNER_PASSWORD && !(await verifyPassword(password, staff.password))) {
-    const existingTarget = targetSeedEmail ? await authRepository.findManagerByEmail(targetSeedEmail) : null;
-    const staffToUpdate = existingTarget && existingTarget.id !== staff.id ? existingTarget : staff;
-
-    staff = await authRepository.updateStaffById(staffToUpdate.id, {
-      name: staffToUpdate.organization?.name || staffToUpdate.name,
-      email: targetSeedEmail || staffToUpdate.email,
-      password: await bcrypt.hash(SEED_OWNER_PASSWORD, 10),
-      role: "manager",
-    });
-  }
+  const staff = await authRepository.findManagerByEmail(normalizedEmail);
 
   if (!staff || !(await verifyPassword(password, staff.password))) {
     throw httpError(401, "Имэйл эсвэл нууц үг буруу байна.");
   }
+  loginAttempts.reset(attemptKey);
 
   const token = signToken({
     type: "owner",
@@ -278,11 +158,15 @@ async function adminLogin({ email, password }) {
     throw httpError(400, "Имэйл болон нууц үг шаардлагатай.");
   }
 
+  const attemptKey = `admin:${normalizedEmail}`;
+  loginAttempts.consume(attemptKey);
+
   const admin = await authRepository.findAdminByEmail(normalizedEmail);
 
   if (!admin || !(await verifyPassword(password, admin.password))) {
     throw httpError(401, "Имэйл эсвэл нууц үг буруу байна.");
   }
+  loginAttempts.reset(attemptKey);
 
   const token = signToken({
     type: "admin",

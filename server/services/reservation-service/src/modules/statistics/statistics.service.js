@@ -1,11 +1,5 @@
 const prisma = require("../../utils/prisma");
-
-function rangeStart(range) {
-  const days = range === "30d" ? 30 : 7;
-  const start = new Date();
-  start.setDate(start.getDate() - days);
-  return start;
-}
+const { rangeStart, reservationTrend } = require('./reservation-trend');
 
 async function getOwnerStatistics(organizationId, range = "7d") {
   const start = rangeStart(range);
@@ -41,6 +35,7 @@ async function getOwnerStatistics(organizationId, range = "7d") {
       select: {
         tableId: true,
         startTime: true,
+        createdAt: true,
       },
     }),
   ]);
@@ -60,6 +55,7 @@ async function getOwnerStatistics(organizationId, range = "7d") {
   return {
     range,
     totalReservations,
+    dailyReservations: reservationTrend(reservations, range),
     reservationsByStatus: byStatus.map((item) => ({
       status: item.status,
       count: item._count.status,

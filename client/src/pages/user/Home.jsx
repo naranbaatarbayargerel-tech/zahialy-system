@@ -3,7 +3,7 @@ import UserLayout from '../../components/UserLayout';
 import ReservationModal from '../../components/ReservationModal';
 import LoungeMap from '../../components/LoungeMap';
 import { publicApi } from '../../utils/api';
-import { AlertCircle, Armchair, ChevronRight, Crown, Image as ImageIcon, Loader2, MapPin, Navigation, Search, SlidersHorizontal, Star, Table2, UtensilsCrossed, Users, Wifi, X } from 'lucide-react';
+import { AlertCircle, Armchair, ChevronRight, Crown, Image as ImageIcon, Loader2, MapPin, Navigation, Search, SlidersHorizontal, Table2, UtensilsCrossed, Users, Wifi, X } from 'lucide-react';
 
 const DEFAULT_LOCATION = {
   lat: 47.9184,
@@ -14,7 +14,7 @@ const DEFAULT_LOCATION = {
 const CITY_MARKER_RADIUS_KM = 20;
 
 const MAP_INFO_DISMISSED_KEY = 'ubtable-map-info-dismissed';
-const FALLBACK_COVER_IMAGE = 'https://images.unsplash.com/photo-1514933651103-005eec06c04b?w=1200&q=85';
+const FALLBACK_COVER_IMAGE = '/no-photo.svg';
 
 const REFERENCE_IMAGES = {
   featuredFood:
@@ -62,7 +62,7 @@ function getStatusColor(table) {
 }
 
 function formatDistance(meters) {
-  if (meters == null) return '';
+  if (meters == null || !Number.isFinite(meters)) return '';
   if (meters < 1000) return `${Math.round(meters)} м`;
   return `${(meters / 1000).toFixed(1)} км`;
 }
@@ -79,15 +79,7 @@ function getCoverImage(org) {
   return FALLBACK_COVER_IMAGE;
 }
 
-function fallbackImage(index = 0) {
-  const images = [
-    FALLBACK_COVER_IMAGE,
-    ...REFERENCE_IMAGES.lounges,
-    ...REFERENCE_IMAGES.restaurants,
-    REFERENCE_IMAGES.featuredFood,
-  ];
-  return images[Math.abs(index) % images.length];
-}
+function fallbackImage() { return FALLBACK_COVER_IMAGE; }
 
 function handleImageError(event, index = 0) {
   const nextSrc = fallbackImage(index);
@@ -98,27 +90,15 @@ function handleImageError(event, index = 0) {
 
 function getRatingData(org) {
   const base = Number(org?.rating ?? org?.averageRating ?? org?.average_rating);
-  const rating = Number.isFinite(base) && base > 0 ? base : 4.6 + (Number(org?.id || 0) % 4) / 10;
+  const rating = Number.isFinite(base) && base > 0 ? base : null;
   const reviewBase = Number(org?.reviewCount ?? org?.review_count ?? org?.reviewsCount ?? org?.reviews_count);
-  const reviewCount = Number.isFinite(reviewBase) && reviewBase > 0 ? reviewBase : 24 + (Number(org?.id || 0) % 60);
+  const reviewCount = Number.isFinite(reviewBase) && reviewBase > 0 ? reviewBase : 0;
 
   return {
-    rating: Math.min(5, rating).toFixed(1),
+    rating: rating === null ? 'Үнэлгээгүй' : Math.min(5, rating).toFixed(1),
     reviewCount,
   };
 }
-
-function getOrganizationFeatures(org) {
-  if (!org) return [];
-
-  return [
-    Number(org?.availableTableCount ?? org?.available_table_count ?? 0) > 0 ? 'Сул ширээтэй' : '',
-    Number(org?.vipTableCount ?? org?.vip_table_count ?? 0) > 0 ? 'VIP өрөөтэй' : '',
-    org?.category || org?.type || '',
-    org?.openingTime || org?.opening_time ? 'Өнөөдөр нээлттэй' : '',
-  ].filter(Boolean).slice(0, 4);
-}
-
 
 function getTableStatusCounts(tables) {
   return tables.reduce((acc, table) => {
@@ -256,7 +236,6 @@ export default function Home() {
   const nearbyOrganizations = [...organizations].sort(sortByDistance).slice(0, 8);
   const featuredOrg = selectedDetail || selectedSummary || recommendedOrganizations[0] || nearbyOrganizations[0] || organizations[0];
   const featuredRating = getRatingData(featuredOrg);
-  const featuredFeatures = getOrganizationFeatures(featuredOrg);
   const getMenuItemImages = (item) => {
     const images = Array.isArray(item.images) ? item.images : [];
     return [...images, item.image].filter(Boolean);
@@ -751,66 +730,11 @@ export default function Home() {
 
             <div className="hidden flex-col gap-6 lg:col-span-4 lg:flex">
               <div className="hidden">
-                {featuredOrg ? (
-                  <>
-                    <img
-                      src={getCoverImage(featuredOrg)}
-                      alt={featuredOrg.name}
-                      onError={(event) => handleImageError(event)}
-                      className="absolute inset-0 h-full w-full object-cover"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#15130f] via-[#15130f]/70 to-[#15130f]/10" />
-                    <div className="relative z-10 flex h-full min-h-[330px] flex-col justify-end p-5 sm:min-h-[430px] sm:p-6">
-                      <span className="mb-2 inline-flex rounded-sm bg-[#f2ca50] px-2 py-1 text-[10px] font-bold uppercase tracking-widest text-[#3c2f00]">
-                        Featured
-                      </span>
-                      <h2 className="text-2xl font-semibold leading-tight text-[#e8e1db]">{featuredOrg.name}</h2>
 
-                      <div className="mt-4 flex flex-wrap items-center gap-3">
-                        <div className="flex items-center gap-1 rounded-full border border-[#f2ca50]/30 bg-[#15130f]/75 px-3 py-1.5">
-                          {[0, 1, 2, 3, 4].map((item) => (
-                            <Star key={item} className="h-3.5 w-3.5 fill-[#f2ca50] text-[#f2ca50]" />
-                          ))}
-                          <span className="ml-1 text-xs font-extrabold text-[#f2ca50]">{featuredRating.rating}</span>
-                        </div>
-                        <span className="text-xs font-semibold text-[#d0c5af]">{featuredRating.reviewCount} review</span>
-                      </div>
-
-                      <div className="mt-4 flex flex-wrap gap-2">
-                        {(featuredFeatures.length > 0 ? featuredFeatures : ['Restaurant / Lounge', 'Захиалга авах боломжтой']).map((feature) => (
-                          <span key={feature} className="rounded-full border border-[#f2ca50]/25 bg-[#f2ca50]/10 px-3 py-1 text-[11px] font-bold text-[#f2ca50]">
-                            {feature}
-                          </span>
-                        ))}
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (selectedSummary?.id === featuredOrg.id) {
-                            openLoungeDetail();
-                          } else {
-                            openLandingOrganization(featuredOrg);
-                          }
-                        }}
-                        className="mt-4 flex w-full items-center justify-center gap-2 rounded-lg bg-[#f2ca50] px-4 py-3 text-sm font-extrabold text-[#3c2f00] transition hover:brightness-110"
-                      >
-                        Дэлгэрэнгүй
-                        <ChevronRight className="h-4 w-4" />
-                      </button>
-                    </div>
-                  </>
-                ) : (
-                  <div className="flex h-full min-h-[330px] flex-col items-center justify-center gap-3 p-6 text-center sm:min-h-[430px]">
-                    <MapPin className="h-8 w-8 text-[#f2ca50]" />
-                    <h2 className="text-lg font-bold text-[#e8e1db]">Газрууд ачаалж байна</h2>
-                    <p className="text-sm text-[#d0c5af]">Map дээр marker сонгоход танилцуулга энд гарна.</p>
-                  </div>
-                )}
               </div>
               <div className="group relative flex-1 overflow-hidden rounded-xl border border-[#3d372e] bg-[#211f1b]">
                 <img
-                  src={featuredOrg ? getCoverImage(featuredOrg) : REFERENCE_IMAGES.featuredFood}
+                  src={getCoverImage(featuredOrg)}
                   alt={featuredOrg?.name || 'Онцлох лаунж'}
                   onError={(event) => handleImageError(event)}
                   className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-110"
@@ -820,13 +744,11 @@ export default function Home() {
                   <span className="mb-2 inline-flex rounded-sm bg-[#f1d27a] px-2 py-1 text-[10px] font-bold uppercase tracking-widest text-[#2a251f] shadow-[0_0_16px_rgba(241,210,122,0.22)]">
                     Онцлох
                   </span>
-                  <h2 className="text-2xl font-semibold text-[#e8e1db]">{featuredOrg?.name || 'Cloud 9 Lounge'}</h2>
+                  <h2 className="text-2xl font-semibold text-[#e8e1db]">{featuredOrg?.name || 'Байгууллага олдсонгүй'}</h2>
                   <div className="mt-3 flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2 text-sm font-bold text-[#f1d27a]">
                       <span className="flex items-center gap-0.5">
-                        {[0, 1, 2, 3, 4].map((item) => (
-                          <Star key={item} className="h-4 w-4 fill-[#f1d27a] text-[#f1d27a] drop-shadow-[0_0_5px_rgba(241,210,122,0.28)]" />
-                        ))}
+
                       </span>
                       <span className="text-[#d0c5af]">({featuredRating.rating})</span>
                     </div>
@@ -1026,75 +948,7 @@ export default function Home() {
                 )}
               </div>
 
-                <div className="hidden">
-                {[
-                  {
-                    id: 'silk-road',
-                    name: 'Silk Road Lounge',
-                    text: 'Дорно дахины хэв маягийг орчин үеийн люкс дизайнтай хослуулсан онцгой орчин.',
-                    meta: '$$$ · Lounge',
-                    time: 'Нээлттэй: 18:00 - 02:00',
-                    rating: '4.8',
-                    image: REFERENCE_IMAGES.lounges[0],
-                  },
-                  {
-                    id: 'vista-rooftop',
-                    name: 'Vista Rooftop',
-                    text: 'Улаанбаатар хотыг дээрээс нь тольдон суугаа өөрийн дуртай дарсаа амтлаарай.',
-                    meta: '$$$$ · Sky Bar',
-                    time: 'Нээлттэй: 17:00 - 00:00',
-                    rating: '4.7',
-                    image: REFERENCE_IMAGES.lounges[1],
-                  },
-                  {
-                    id: 'noir-jazz',
-                    name: 'Noir Jazz Club',
-                    text: 'Сонгодог жазз хөгжим, тансаг вискиний цуглуулга бүхий дотно уур амьсгал.',
-                    meta: '$$$ · Jazz Lounge',
-                    time: 'Нээлттэй: 19:00 - 03:00',
-                    rating: '4.9',
-                    image: REFERENCE_IMAGES.lounges[2],
-                  },
-                ].map((org, index) => (
-                  <div
-                    key={org.id}
-                    className="group flex h-full flex-col overflow-hidden rounded-xl border border-[#3d372e] bg-[#211f1b] text-left transition-all hover:border-[#d4af37]"
-                  >
-                    <div className="relative h-36 overflow-hidden sm:h-40">
-                      <img
-                        src={org.image}
-                        alt={org.name}
-                        onError={(event) => handleImageError(event, index)}
-                        className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                      />
-                      <div className="absolute right-3 top-3 rounded-full bg-[#373430]/80 px-2.5 py-0.5 text-xs font-bold text-[#e8e1db] backdrop-blur-md">
-                        <span className="text-[#f2ca50]">★</span> {org.rating}
-                      </div>
-                    </div>
-                    <div className="flex flex-1 flex-col p-3.5">
-                      <h3 className="mb-1 text-base font-semibold text-[#e8e1db] transition-colors group-hover:text-[#f2ca50]">
-                        {org.name}
-                      </h3>
-                      <p className="mb-2 line-clamp-2 text-[11px] leading-relaxed text-[#d0c5af] sm:text-xs">
-                        {org.text}
-                      </p>
-                      <div className="mt-auto flex items-center justify-between gap-2 border-t border-[#4d4635] pt-2.5">
-                        <span className="text-[11px] font-bold text-[#f2ca50]">{org.meta}</span>
-                        <span className="truncate text-[11px] text-[#d0c5af]">{org.time}</span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => openLandingOrganization(index)}
-                        disabled={organizations.length === 0}
-                        className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#f2ca50] px-3 py-2 text-xs font-bold text-[#3c2f00] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        Дэлгэрэнгүй захиалах
-                        <ChevronRight className="h-4 w-4" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
+
 
               <div className="space-y-4">
                 <div className="flex items-end justify-between gap-3">
@@ -1152,47 +1006,7 @@ export default function Home() {
                   )}
                 </div>
 
-                  <div className="hidden">
-                  {[
-                    { id: 'mizu', name: 'Mizu Fusion', type: 'Япон хоол', price: '$$$', distance: '800м зайд', image: REFERENCE_IMAGES.restaurants[0] },
-                    { id: 'italia', name: 'La Bella Italia', type: 'Итали хоол', price: '$$$', distance: '1.2км зайд', image: REFERENCE_IMAGES.restaurants[1] },
-                    { id: 'prime', name: 'Prime Steakhouse', type: 'Стейк & Грил', price: '$$$$', distance: '2.5км зайд', image: REFERENCE_IMAGES.restaurants[2] },
-                    { id: 'bistro', name: "C'est La Vie", type: 'Франц хоол', price: '$$$', distance: '3.1км зайд', image: REFERENCE_IMAGES.restaurants[3] },
-                  ].map((org, index) => (
-                    <div
-                      key={org.id}
-                      className="group overflow-hidden rounded-xl bg-[#211f1b] text-left transition-all duration-300 hover:-translate-y-1"
-                    >
-                      <div className="relative h-32 overflow-hidden sm:h-36">
-                        <img
-                          src={org.image}
-                          alt={org.name}
-                          onError={(event) => handleImageError(event, index)}
-                          className="absolute inset-0 h-full w-full object-cover"
-                        />
-                        <div className="absolute bottom-3 left-3 rounded bg-[#15130f]/80 px-2 py-1 text-[10px] font-bold text-[#f2ca50] backdrop-blur-md">
-                          {org.distance}
-                        </div>
-                      </div>
-                      <div className="p-3">
-                        <h3 className="truncate text-sm font-bold text-[#e8e1db]">{org.name}</h3>
-                        <p className="text-xs text-[#d0c5af]">{org.type}</p>
-                        <div className="mt-3 flex items-center justify-between">
-                          <span className="text-xs font-bold text-[#f2ca50]">{org.price}</span>
-                          <button
-                            type="button"
-                            onClick={() => openLandingOrganization(index + 3)}
-                            disabled={organizations.length === 0}
-                            className="inline-flex items-center gap-1 rounded-md border border-[#f2ca50]/40 px-2 py-1 text-xs font-bold text-[#f2ca50] transition hover:bg-[#f2ca50]/10 disabled:cursor-not-allowed disabled:opacity-50"
-                          >
-                            Дэлгэрэнгүй
-                            <ChevronRight className="h-4 w-4" />
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+
               </div>
               <h2 className="hidden">Юу хүлээж байна вэ?</h2>
               <div className="hidden">

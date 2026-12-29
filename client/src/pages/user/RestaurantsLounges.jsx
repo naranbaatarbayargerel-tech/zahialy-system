@@ -5,7 +5,7 @@ import { Loader2, MapPin, Search, Star, UtensilsCrossed } from 'lucide-react';
 import { publicApi } from '../../utils/api';
 
 const UB_CENTER = { lat: 47.9184, lng: 106.9177 };
-const fallbackImage = 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=900&q=80';
+const fallbackImage = '/no-photo.svg';
 
 function coverImage(org) {
   const images = org.exteriorImages || org.exterior_images || org.interiorImages || org.interior_images || [];

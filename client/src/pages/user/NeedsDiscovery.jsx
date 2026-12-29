@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Beer, BriefcaseBusiness, Heart, Loader2, MapPin, Search, Sparkles, Star, UsersRound, Wifi } from 'lucide-react';
+import { Beer, BriefcaseBusiness, Heart, Loader2, MapPin, Search, Sparkles, UsersRound } from 'lucide-react';
 import UserLayout from '../../components/UserLayout';
 import { publicApi } from '../../utils/api';
 
 const UB_CENTER = { lat: 47.9184, lng: 106.9177 };
 
-const fallbackImage = 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=900&q=80';
+const fallbackImage = '/no-photo.svg';
 
 const personas = [
   {
@@ -264,8 +264,8 @@ function LoungeCard({ org }) {
           className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
         />
         <div className="absolute right-4 top-4 flex items-center gap-1 bg-[#15130f]/80 px-3 py-1 text-xs font-black text-lounge-accent backdrop-blur">
-          <Star className="h-3.5 w-3.5 fill-current" />
-          {Math.min(5, 4.5 + Number(org.matchScore || 0) / 30).toFixed(1)}
+          <Sparkles className="h-3.5 w-3.5 fill-current" />
+          Тохирол: {Number(org.matchScore || 0)}
         </div>
       </div>
       <div className="p-5">
@@ -276,16 +276,11 @@ function LoungeCard({ org }) {
               ВИП {org.vipTableCount ?? 0} / Сул {org.availableTableCount ?? 0}
             </p>
           </div>
-          <span className="text-xs font-black text-lounge-muted">$$$</span>
         </div>
         <div className="mb-5 flex flex-wrap gap-3 text-sm text-lounge-muted">
           <span className="flex items-center gap-1">
             <MapPin className="h-4 w-4 text-lounge-accent" />
             {org.address}
-          </span>
-          <span className="flex items-center gap-1">
-            <Wifi className="h-4 w-4 text-lounge-accent" />
-            Баталгаажсан эзэмшигч
           </span>
         </div>
         <span className="block border border-lounge-border py-3 text-center text-sm font-black text-lounge-accent transition group-hover:bg-lounge-accent group-hover:text-lounge-black">
