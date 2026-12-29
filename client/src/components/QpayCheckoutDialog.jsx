@@ -1,6 +1,7 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { Loader2, X } from 'lucide-react';
 import { api } from '../utils/api';
+import QpayBankLinks from './QpayBankLinks';
 
 const QpayCheckoutDialog = forwardRef(function QpayCheckoutDialog({ onPaid }, ref) {
   const dialogRef = useRef(null);
@@ -116,11 +117,7 @@ const QpayCheckoutDialog = forwardRef(function QpayCheckoutDialog({ onPaid }, re
             <img src={`data:image/png;base64,${invoice.qrImage}`} alt="50,000₮ QPay нэхэмжлэлийн QR" className="mx-auto h-60 w-60 max-w-full rounded-xl bg-white p-3" />
             <p role="status" className="flex items-center justify-center gap-2 text-sm text-slate-400"><Loader2 className="h-4 w-4 animate-spin" /> Төлбөр хүлээж байна…</p>
             <p className="text-center text-xs text-slate-500">Банкны апп-аар QR уншуулна уу. Төлбөр баталгаажмагц энэ цонх хаагдаж, эрх нээгдэнэ.</p>
-            <div className="flex flex-wrap justify-center gap-2">
-              {(invoice.urls || []).filter(bank => /^(https?:\/\/|[a-z][a-z0-9+.-]*:\/\/)/i.test(bank.link || '') && !/^(javascript|data):/i.test(bank.link)).map(bank => (
-                <a key={bank.link} href={bank.link} className="rounded-lg bg-slate-800 px-3 py-2 text-xs text-amber-300">{bank.description || bank.name}</a>
-              ))}
-            </div>
+            <QpayBankLinks urls={invoice.urls} labelClassName="text-slate-300" />
           </>
         ) : <button type="button" onClick={openCheckout} className="w-full rounded-xl bg-amber-500 px-5 py-3 font-bold text-slate-950">Дахин оролдох</button>}
         <button type="button" onClick={closeCheckout} className="w-full rounded-xl border border-slate-700 px-4 py-2.5 text-sm font-semibold text-slate-300">Буцах</button>

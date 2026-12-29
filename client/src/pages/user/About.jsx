@@ -4,6 +4,7 @@ import { ArrowRight, BarChart3, Building2, CheckCircle2, Clock, CreditCard, Exte
 import UserLayout from '../../components/UserLayout';
 import { api } from '../../utils/api';
 import LocationPicker from '../../components/LocationPicker';
+import QpayBankLinks from '../../components/QpayBankLinks';
 import { TERMS_OF_SERVICE } from '../../content/legalContent';
 
 const heroImages = [
@@ -524,11 +525,7 @@ function QpayAccessStep({ plans, selectedPlan, setSelectedPlan, loading, invoice
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
             Төлбөр хүлээгдэж байна...
           </div>
-          <div className="flex flex-wrap justify-center gap-2">
-            {(invoice.urls || []).filter(bank => /^(https?:\/\/|[a-z][a-z0-9+.-]*:\/\/)/i.test(bank.link || '') && !/^(javascript|data):/i.test(bank.link)).map(bank => (
-              <a key={bank.link} href={bank.link} className="border border-[#3d372e] px-3 py-2 text-xs text-[#f2ca50]">{bank.description || bank.name}</a>
-            ))}
-          </div>
+          <QpayBankLinks urls={invoice.urls} labelClassName="text-[#d0c5af]" />
         </div>
 
         <div className="mt-6 grid grid-cols-2 gap-3">
