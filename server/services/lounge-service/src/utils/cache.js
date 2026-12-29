@@ -1,4 +1,7 @@
 const store = new Map();
+// Nearby-search keys include the visitor's coordinates, so without a cap the
+// map would keep growing with entries that are never read again.
+const MAX_ENTRIES = Number(process.env.CACHE_MAX_ENTRIES || 500);
 
 function get(key) {
   const item = store.get(key);
@@ -11,6 +14,10 @@ function get(key) {
 }
 
 function set(key, value, ttlMs = Number(process.env.CACHE_TTL_MS || 30_000)) {
+  store.delete(key);
+  while (store.size >= MAX_ENTRIES) {
+    store.delete(store.keys().next().value);
+  }
   store.set(key, {
     value,
     expiresAt: Date.now() + ttlMs,
