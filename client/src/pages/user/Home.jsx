@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import UserLayout from '../../components/UserLayout';
 import ReservationModal from '../../components/ReservationModal';
+import LoungeMenu from '../../components/LoungeMenu';
 import LoungeMap from '../../components/LoungeMap';
 import { publicApi } from '../../utils/api';
 import { AlertCircle, Armchair, ChevronRight, Crown, Image as ImageIcon, Loader2, MapPin, Navigation, Search, SlidersHorizontal, Table2, UtensilsCrossed, Users, Wifi, X } from 'lucide-react';
@@ -65,12 +66,6 @@ function formatDistance(meters) {
   if (meters == null || !Number.isFinite(meters)) return '';
   if (meters < 1000) return `${Math.round(meters)} м`;
   return `${(meters / 1000).toFixed(1)} км`;
-}
-
-function formatPrice(value) {
-  const price = Number(value);
-  if (!Number.isFinite(price)) return '-';
-  return `${price.toLocaleString()} ₮`;
 }
 
 function getCoverImage(org) {
@@ -170,8 +165,6 @@ export default function Home() {
   const [selectedTable, setSelectedTable] = useState(null);
   const [tableViewFilter, setTableViewFilter] = useState('all');
   const [selectedMedia, setSelectedMedia] = useState(null);
-  const [activeMenuCategory, setActiveMenuCategory] = useState('all');
-  const [selectedMenuItemId, setSelectedMenuItemId] = useState(null);
   const [showMapInfo, setShowMapInfo] = useState(() => {
     if (typeof window === 'undefined') return true;
     return window.localStorage.getItem(MAP_INFO_DISMISSED_KEY) !== 'true';
@@ -194,8 +187,6 @@ export default function Home() {
     setSelectedTable(null);
     setTableViewFilter('all');
     setSelectedMedia(null);
-    setActiveMenuCategory('all');
-    setSelectedMenuItemId(null);
     window.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
   }, []);
 
@@ -207,11 +198,6 @@ export default function Home() {
   const selectedSummary = organizations.find((org) => org.id === selectedOrgId);
   const tables = selectedDetail?.tables || [];
   const menuItems = selectedDetail?.menuItems || [];
-  const menuCategories = ['all', ...Array.from(new Set(menuItems.map((item) => item.category).filter(Boolean)))];
-  const filteredMenuItems = activeMenuCategory === 'all'
-    ? menuItems
-    : menuItems.filter((item) => item.category === activeMenuCategory);
-  const selectedMenuItem = menuItems.find((item) => item.id === selectedMenuItemId) || filteredMenuItems[0] || menuItems[0];
   const tableStatusCounts = getTableStatusCounts(tables);
   const filteredTables = tables.filter((table) => {
     if (tableViewFilter === 'available') return table.status === 'available';
@@ -236,29 +222,6 @@ export default function Home() {
   const nearbyOrganizations = [...organizations].sort(sortByDistance).slice(0, 8);
   const featuredOrg = selectedDetail || selectedSummary || recommendedOrganizations[0] || nearbyOrganizations[0] || organizations[0];
   const featuredRating = getRatingData(featuredOrg);
-  const getMenuItemImages = (item) => {
-    const images = Array.isArray(item.images) ? item.images : [];
-    return [...images, item.image].filter(Boolean);
-  };
-  const selectedMenuImages = selectedMenuItem ? getMenuItemImages(selectedMenuItem) : [];
-
-  useEffect(() => {
-    setActiveMenuCategory('all');
-    setSelectedMenuItemId(null);
-  }, [selectedOrgId]);
-
-  useEffect(() => {
-    if (filteredMenuItems.length === 0) {
-      setSelectedMenuItemId(null);
-      return;
-    }
-
-    const selectedStillVisible = filteredMenuItems.some((item) => item.id === selectedMenuItemId);
-    if (!selectedStillVisible) {
-      setSelectedMenuItemId(filteredMenuItems[0].id);
-    }
-  }, [activeMenuCategory, menuItems, selectedMenuItemId]);
-
   const openLoungeDetail = () => {
     setTableViewFilter('all');
     setDetailOverlayOpen(true);
@@ -276,8 +239,6 @@ export default function Home() {
     setSelectedTable(null);
     setTableViewFilter('all');
     setSelectedMedia(null);
-    setActiveMenuCategory('all');
-    setSelectedMenuItemId(null);
   };
 
   const hideOrganizationPreview = () => {
@@ -1072,11 +1033,11 @@ export default function Home() {
 
       {detailOverlayOpen && selectedSummary && (
         <div
-          className="fixed inset-0 z-50 overflow-y-auto bg-black/90 backdrop-blur-sm px-4 py-6 sm:py-10"
+          className="fixed inset-0 z-50 overflow-y-auto bg-black/90 backdrop-blur-sm px-2 py-6 sm:px-4 sm:py-10"
           onClick={closeLoungeDetail}
         >
           <div
-            className="mx-auto max-w-5xl overflow-hidden rounded-2xl border border-lounge-primary/30 bg-lounge-card shadow-[0_0_30px_rgba(255,168,0,0.22)]"
+            className="mx-auto max-w-5xl overflow-clip rounded-2xl border border-lounge-primary/30 bg-lounge-card shadow-[0_0_30px_rgba(255,168,0,0.22)]"
             onClick={(event) => event.stopPropagation()}
           >
             <div className="relative h-56 sm:h-72">
@@ -1158,7 +1119,7 @@ export default function Home() {
               </div>
 
               <div className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
-                <div className="space-y-4">
+                <div className="min-w-0 space-y-4">
                   <div className="rounded-xl border border-lounge-border bg-lounge-black p-4">
                     <h3 className="mb-2 text-sm font-extrabold text-lounge-accent">Мэдээлэл</h3>
                     <p className="text-sm leading-relaxed text-lounge-muted">
@@ -1176,87 +1137,14 @@ export default function Home() {
                     </div>
                   </div>
 
-                  <div className="rounded-xl border border-lounge-border bg-lounge-black p-4">
+                  <div className="-mx-5 border-y border-lounge-border bg-lounge-black p-4 sm:mx-0 sm:rounded-xl sm:border-x">
                     <h3 className="mb-3 flex items-center gap-2 text-sm font-extrabold text-lounge-accent">
                       <UtensilsCrossed className="h-4 w-4" />
-                      Menu
+                      Меню
                     </h3>
-                    {menuItems.length > 0 ? (
-                      <div className="space-y-4">
-                        <div className="flex gap-2 overflow-x-auto pb-1">
-                          {menuCategories.map((cat) => (
-                            <button
-                              key={cat}
-                              type="button"
-                              onClick={() => setActiveMenuCategory(cat)}
-                              className={`shrink-0 rounded-lg border px-3 py-1.5 text-xs font-extrabold transition-all ${
-                                activeMenuCategory === cat
-                                  ? 'border-lounge-accent bg-lounge-accent/15 text-lounge-accent'
-                                  : 'border-lounge-border bg-lounge-card text-lounge-muted hover:border-lounge-accent/60 hover:text-white'
-                              }`}
-                            >
-                              {cat === 'all' ? 'All' : cat}
-                            </button>
-                          ))}
-                        </div>
-
-                        <div className="grid gap-2 sm:grid-cols-2">
-                          {filteredMenuItems.map((item) => {
-                            const firstImage = getMenuItemImages(item)[0];
-                            const isSelected = selectedMenuItem?.id === item.id;
-
-                            return (
-                              <button
-                                key={item.id}
-                                type="button"
-                                onClick={() => setSelectedMenuItemId(item.id)}
-                                className={`flex min-h-24 items-center gap-3 rounded-xl border bg-lounge-card p-3 text-left transition-all ${
-                                  isSelected
-                                    ? 'border-lounge-accent bg-lounge-accent/10 shadow-[0_0_12px_rgba(255,168,0,0.16)]'
-                                    : 'border-lounge-border hover:border-lounge-accent/60'
-                                }`}
-                              >
-                                {firstImage ? (
-                                  <img
-                                    src={firstImage}
-                                    alt={item.name}
-                                    onError={(event) => handleImageError(event, item.id)}
-                                    className="h-16 w-16 shrink-0 rounded-lg border border-lounge-border object-cover"
-                                  />
-                                ) : (
-                                  <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg border border-lounge-border bg-lounge-black text-lounge-muted">
-                                    <ImageIcon className="h-5 w-5" />
-                                  </div>
-                                )}
-                                <div className="min-w-0 flex-1">
-                                  <div className="mb-1 flex items-center gap-2">
-                                    <span className="rounded-md bg-lounge-accent/15 px-2 py-0.5 text-[10px] font-black uppercase text-lounge-accent">
-                                      {item.category || 'Menu'}
-                                    </span>
-                                    {!item.isAvailable && (
-                                      <span className="rounded-md bg-red-500/15 px-2 py-0.5 text-[10px] font-black uppercase text-red-300">
-                                        Unavailable
-                                      </span>
-                                    )}
-                                  </div>
-                                  <p className="truncate text-sm font-extrabold text-white">{item.name}</p>
-                                  {item.description && (
-                                    <p className="mt-1 line-clamp-2 text-xs text-lounge-muted">{item.description}</p>
-                                  )}
-                                </div>
-                                <span className="shrink-0 text-sm font-extrabold text-lounge-accent">
-                                  {formatPrice(item.price)}
-                                </span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="rounded-lg border border-lounge-border bg-lounge-card px-3 py-3 text-sm text-lounge-muted">
-                        {detailLoading ? 'Menu ачаалж байна...' : 'Menu бүртгэлгүй байна'}
-                      </div>
-                    )}
+                    {detailLoading
+                      ? <p className="text-sm text-lounge-muted">Меню ачаалж байна...</p>
+                      : <LoungeMenu key={selectedSummary.id} items={menuItems} embedded />}
                   </div>
 
                   <div className="hidden rounded-xl border border-lounge-border bg-lounge-black p-4">
@@ -1361,7 +1249,7 @@ export default function Home() {
                   </div>
                 </div>
 
-                <div className="space-y-4">
+                <div className="min-w-0 space-y-4">
                   <div className="rounded-xl border border-lounge-border bg-lounge-black p-4">
                     <h3 className="mb-3 flex items-center gap-2 text-sm font-extrabold text-lounge-accent">
                       <Table2 className="h-4 w-4" />
@@ -1417,145 +1305,6 @@ export default function Home() {
                         {detailLoading ? 'Ширээ ачаалж байна...' : 'Ширээ бүртгэлгүй байна.'}
                       </div>
                     )}
-                  </div>
-
-                  <div className="hidden rounded-xl border border-lounge-border bg-lounge-black p-4">
-                    <h3 className="mb-3 flex items-center gap-2 text-sm font-extrabold text-lounge-accent">
-                      <UtensilsCrossed className="h-4 w-4" />
-                      Menu
-                    </h3>
-                    {menuItems.length > 0 && (
-                      <div className="mb-4 space-y-4">
-                        <div className="flex gap-2 overflow-x-auto pb-1">
-                          {menuCategories.map((cat) => (
-                            <button
-                              key={cat}
-                              type="button"
-                              onClick={() => setActiveMenuCategory(cat)}
-                              className={`shrink-0 rounded-lg border px-3 py-1.5 text-xs font-extrabold transition-all ${
-                                activeMenuCategory === cat
-                                  ? 'border-lounge-accent bg-lounge-accent/15 text-lounge-accent'
-                                  : 'border-lounge-border bg-lounge-card text-lounge-muted hover:border-lounge-accent/60 hover:text-white'
-                              }`}
-                            >
-                              {cat === 'all' ? 'All' : cat}
-                            </button>
-                          ))}
-                        </div>
-
-                        {selectedMenuItem && (
-                          <div className="overflow-hidden rounded-xl border border-lounge-border bg-lounge-card">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                if (selectedMenuImages[0]) {
-                                  setSelectedMedia({
-                                    image: selectedMenuImages[0],
-                                    title: selectedMenuItem.name,
-                                    subtitle: selectedMenuItem.description || selectedMenuItem.category,
-                                    price: selectedMenuItem.price,
-                                  });
-                                }
-                              }}
-                              className="group relative h-44 w-full bg-lounge-black text-left"
-                            >
-                              {selectedMenuImages[0] ? (
-                                <img
-                                  src={selectedMenuImages[0]}
-                                  alt={selectedMenuItem.name}
-                                  onError={(event) => handleImageError(event, selectedMenuItem.id)}
-                                  className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                                />
-                              ) : (
-                                <div className="flex h-full items-center justify-center text-lounge-muted">
-                                  <ImageIcon className="h-8 w-8" />
-                                </div>
-                              )}
-                              <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/35 to-transparent" />
-                              <div className="absolute inset-x-0 bottom-0 p-4">
-                                <div className="mb-2 flex items-center gap-2">
-                                  <span className="rounded-md bg-lounge-accent px-2 py-1 text-[10px] font-black uppercase text-lounge-black">
-                                    {selectedMenuItem.category || 'Menu'}
-                                  </span>
-                                  {!selectedMenuItem.isAvailable && (
-                                    <span className="rounded-md border border-red-500/30 bg-red-500/15 px-2 py-1 text-[10px] font-black uppercase text-red-300">
-                                      Unavailable
-                                    </span>
-                                  )}
-                                </div>
-                                <h4 className="line-clamp-2 text-xl font-extrabold text-white">{selectedMenuItem.name}</h4>
-                              </div>
-                            </button>
-
-                            <div className="space-y-3 p-4">
-                              <div className="flex items-start justify-between gap-3">
-                                <div className="min-w-0">
-                                  <p className="text-xs font-bold uppercase text-lounge-muted">Price</p>
-                                  <p className="mt-1 text-2xl font-extrabold text-lounge-accent">
-                                    {formatPrice(selectedMenuItem.price)}
-                                  </p>
-                                </div>
-                                <button
-                                  type="button"
-                                  onClick={() => showTableGroup('available')}
-                                  className="shrink-0 rounded-lg border border-lounge-primary/40 bg-lounge-primary/15 px-3 py-2 text-xs font-extrabold text-lounge-primary hover:bg-lounge-primary/25"
-                                >
-                                  Choose table
-                                </button>
-                              </div>
-
-                              <p className="text-sm leading-relaxed text-lounge-muted">
-                                {selectedMenuItem.description || 'No description yet.'}
-                              </p>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                    <div className="max-h-[34rem] space-y-2 overflow-auto pr-1">
-                      {menuItems.length > 0 ? (
-                        filteredMenuItems.map((item) => {
-                          const itemImages = getMenuItemImages(item);
-                          const firstImage = itemImages[0];
-                          const isSelected = selectedMenuItem?.id === item.id;
-
-                          return (
-                            <button
-                              key={item.id}
-                              type="button"
-                              onClick={() => setSelectedMenuItemId(item.id)}
-                              className={`flex w-full items-center gap-3 rounded-lg border border-lounge-border bg-lounge-card px-3 py-3 text-left transition-all ${
-                                isSelected
-                                  ? 'border-lounge-accent bg-lounge-accent/10 shadow-[0_0_12px_rgba(255,168,0,0.16)]'
-                                  : 'hover:border-lounge-accent hover:bg-lounge-card/90 hover:shadow-[0_0_12px_rgba(255,168,0,0.18)]'
-                              }`}
-                            >
-                              {firstImage && (
-                                <img
-                                  src={firstImage}
-                                  alt={item.name}
-                                  onError={(event) => handleImageError(event, item.id)}
-                                  className="h-14 w-14 shrink-0 rounded-lg border border-lounge-border object-cover"
-                                />
-                              )}
-                              <div className="min-w-0 flex-1">
-                                <p className="truncate text-sm font-semibold text-white">{item.name}</p>
-                                {item.description && (
-                                  <p className="mt-1 line-clamp-2 text-xs text-lounge-muted">{item.description}</p>
-                                )}
-                              </div>
-                              <span className="shrink-0 text-sm font-extrabold text-lounge-accent">
-                                {Number(item.price).toLocaleString()} ₮
-                              </span>
-                            </button>
-                          );
-                        })
-                      ) : (
-                        <div className="rounded-lg border border-lounge-border bg-lounge-card px-3 py-3 text-sm text-lounge-muted">
-                          {detailLoading ? 'Menu ачаалж байна...' : 'Menu бүртгэлгүй байна'}
-                        </div>
-                      )}
-                    </div>
                   </div>
                 </div>
               </div>
