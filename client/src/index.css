@@ -591,6 +591,19 @@ body.reservation-modal-open nav.fixed {
   --tw-shadow-color: rgba(28, 25, 23, 0.12) !important;
 }
 
+/* White form fields need dark text in every owner theme. */
+.owner-theme :is(input:not([type='checkbox']), select, textarea).bg-slate-850 {
+  background-color: #ffffff;
+  color: #1c1917 !important;
+  -webkit-text-fill-color: #1c1917;
+  color-scheme: light;
+}
+
+.owner-theme :is(input, textarea).bg-slate-850::placeholder {
+  color: #78716c;
+  -webkit-text-fill-color: #78716c;
+}
+
 @layer utilities {
   .bg-\[\#15130f\],
   .bg-\[\#12110e\],
