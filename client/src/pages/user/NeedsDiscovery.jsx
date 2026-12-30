@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Beer, BriefcaseBusiness, Heart, Loader2, MapPin, Search, Sparkles, UsersRound } from 'lucide-react';
 import UserLayout from '../../components/UserLayout';
 import { publicApi } from '../../utils/api';
+import { suggestForNeed } from '../../utils/needsMatch';
 
 const UB_CENTER = { lat: 47.9184, lng: 106.9177 };
 
@@ -16,7 +17,6 @@ const personas = [
     title: 'Бизнес уулзалт',
     text: 'Нам гүм орчин, ВИП ширээ, хурдан үйлчилгээтэй лаунж-ууд.',
     image: 'https://images.unsplash.com/photo-1556761175-b413da4baf72?w=900&q=85',
-    keywords: ['vip', 'room', 'table', 'skyline', 'monarch', 'prime', 'horizon', 'reserve', 'business'],
   },
   {
     id: 'romantic',
@@ -25,7 +25,6 @@ const personas = [
     title: 'Болзоо',
     text: 'Зөөлөн гэрэл, дээвэр тэрраст, хотын дүр зурагтай, тайван уур амьсгалтай газрууд.',
     image: 'https://images.unsplash.com/photo-1528605248644-14dd04022da1?w=900&q=85',
-    keywords: ['rooftop', 'terrace', 'luna', 'aria', 'aurora', 'pearl', 'golden', 'velvet', 'view'],
   },
   {
     id: 'family',
@@ -34,7 +33,6 @@ const personas = [
     title: 'Гэр бүл',
     text: 'Уужим ширээ, хоолны сонголт, тайван сууцтай ресторан лаунж-ууд.',
     image: 'https://images.unsplash.com/photo-1544148103-0773bf10d330?w=900&q=85',
-    keywords: ['table', 'garden', 'bistro', 'kitchen', 'cedar', 'jade', 'nomad', 'family', 'food'],
   },
   {
     id: 'friends',
@@ -43,26 +41,25 @@ const personas = [
     title: 'Найз нөхөд',
     text: 'Амьд уур амьсгал, коктейль, бар, нийгмийн төрлийн газрууд.',
     image: 'https://images.unsplash.com/photo-1514933651103-005eec06c04b?w=900&q=85',
-    keywords: ['bar', 'social', 'smoke', 'brass', 'onyx', 'copper', 'mint', 'lounge', 'cocktail'],
   },
 ];
 
 const personaTitles = {
   business: {
     title: 'Бизнес уулзалтад тохиромжтой',
-    desc: 'ВИП ширээ, төвийн байршил, тайван орчинтой лаунж-уудыг санал болгож байна.',
+    desc: 'ВИП ширээ, төвд ойр байршил, тусдаа өрөөгөөр нь эрэмбэллээ.',
   },
   romantic: {
     title: 'Болзоонд тохиромжтой',
-    desc: 'Дээвэр тэрраст, тэрраст, романтик нэршил болон уур амьсгалтай газруудыг түрүүлж харууллаа.',
+    desc: 'Террас, үзэмж, оройн цагийн хуваарь, амттаны менюгээр нь эрэмбэллээ.',
   },
   family: {
     title: 'Гэр бүлээрээ зочлох',
-    desc: 'Уужим, ресторан маягийн, хоолны сонголттой газруудыг шүүж харуулж байна.',
+    desc: 'Том ширээ, хоолны меню, сул суудлаар нь эрэмбэллээ.',
   },
   friends: {
     title: 'Найз нөхдийн цугларалтад',
-    desc: 'Нийгмийн, бар, лаунж уур амьсгалтай газруудыг сонголтод тань таарууллаа.',
+    desc: 'Бар, орой хүртэлх цагийн хуваарь, олон хүний ширээгээр нь эрэмбэллээ.',
   },
 };
 
@@ -81,17 +78,6 @@ function searchableText(org) {
   return [org.name, org.address, org.description].filter(Boolean).join(' ').toLowerCase();
 }
 
-function scoreForPersona(org, persona) {
-  const text = searchableText(org);
-  const keywordScore = persona.keywords.reduce((score, keyword) => score + (text.includes(keyword) ? 3 : 0), 0);
-  const vipScore = persona.id === 'business' ? Number(org.vipTableCount || 0) * 2 : Number(org.vipTableCount || 0);
-  const availableScore = Math.min(Number(org.availableTableCount || 0), 8);
-  const loungeScore = text.includes('lounge') ? 2 : 0;
-  const rooftopScore = persona.id === 'romantic' && text.includes('rooftop') ? 4 : 0;
-
-  return keywordScore + vipScore + availableScore + loungeScore + rooftopScore;
-}
-
 export default function NeedsDiscovery() {
   const [items, setItems] = useState([]);
   const [activePersona, setActivePersona] = useState('business');
@@ -99,14 +85,18 @@ export default function NeedsDiscovery() {
   const [visibleCount, setVisibleCount] = useState(6);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const resultsRef = useRef(null);
 
   useEffect(() => {
     let mounted = true;
-    setLoading(true);
 
+    // Refetched on every choice so free tables and new places are current;
+    // the previous list stays on screen meanwhile.
     publicApi.getNearbyOrganizations(UB_CENTER.lat, UB_CENTER.lng, 50)
       .then((res) => {
-        if (mounted) setItems(res.data || []);
+        if (!mounted) return;
+        setItems(res.data || []);
+        setError('');
       })
       .catch((err) => {
         if (mounted) setError(err.message || 'Газруудын жагсаалт ачаалахад алдаа гарлаа.');
@@ -118,34 +108,29 @@ export default function NeedsDiscovery() {
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [activePersona]);
 
-  useEffect(() => {
+  const selectPersona = (id) => {
+    setActivePersona(id);
     setVisibleCount(6);
-  }, [activePersona, query]);
+    resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
-  const selectedPersona = personas.find((item) => item.id === activePersona) || personas[0];
   const resultCopy = personaTitles[activePersona] || personaTitles.business;
 
-  const filtered = useMemo(() => {
-    const text = query.trim().toLowerCase();
-
-    return items
-      .map((org) => ({ ...org, matchScore: scoreForPersona(org, selectedPersona) }))
-      .filter((org) => org.matchScore > 0)
-      .filter((org) => {
-        if (!text) return true;
-        return searchableText(org).includes(text);
-      })
-      .sort((a, b) => b.matchScore - a.matchScore || String(a.name).localeCompare(String(b.name)));
-  }, [items, query, selectedPersona]);
+  const suggestions = useMemo(
+    () => Object.fromEntries(personas.map(({ id }) => [id, suggestForNeed(items, id)])),
+    [items]
+  );
+  const text = query.trim().toLowerCase();
+  const filtered = suggestions[activePersona].filter((org) => !text || searchableText(org).includes(text));
 
   const visibleItems = filtered.slice(0, visibleCount);
 
   return (
     <UserLayout>
       <main className="mx-auto w-full max-w-[1440px] px-4 py-10 sm:px-6 lg:px-8">
-        <section className="mb-12">
+        <section className="mb-8 md:mb-12">
           <p className="mb-3 text-sm font-black uppercase tracking-[0.22em] text-lounge-accent">Нээлт</p>
           <h1 className="text-4xl font-extrabold leading-tight text-[#e8e1db] sm:text-5xl">
             Таны зорилго юу вэ?
@@ -155,7 +140,7 @@ export default function NeedsDiscovery() {
           </p>
         </section>
 
-        <section className="mb-16 grid grid-cols-1 gap-5 md:grid-cols-4">
+        <section className="mb-10 grid grid-cols-2 gap-3 md:mb-16 md:grid-cols-4 md:gap-5">
           {personas.map((persona) => {
             const Icon = persona.icon;
             const isActive = activePersona === persona.id;
@@ -164,8 +149,9 @@ export default function NeedsDiscovery() {
               <button
                 key={persona.id}
                 type="button"
-                onClick={() => setActivePersona(persona.id)}
-                className={`group relative aspect-[3/4] overflow-hidden bg-lounge-card text-left transition ${
+                aria-pressed={isActive}
+                onClick={() => selectPersona(persona.id)}
+                className={`group relative aspect-[4/3] overflow-hidden rounded-2xl md:aspect-[3/4] md:rounded-none bg-lounge-card text-left transition ${
                   isActive ? 'ring-2 ring-lounge-accent' : 'ring-1 ring-lounge-border hover:ring-lounge-accent/70'
                 }`}
               >
@@ -176,13 +162,15 @@ export default function NeedsDiscovery() {
                   className="absolute inset-0 h-full w-full object-cover transition duration-700 group-hover:scale-105"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-[#15130f] via-[#15130f]/20 to-transparent" />
-                <div className="absolute bottom-0 left-0 z-10 w-full p-6">
+                <div className="absolute bottom-0 left-0 z-10 w-full p-3 md:p-6">
                   <div className="mb-2 flex items-center gap-2 text-lounge-accent">
                     <Icon className="h-5 w-5" />
-                    <span className="text-xs font-black uppercase tracking-widest">{persona.eyebrow}</span>
+                    <span className="text-xs font-black md:uppercase md:tracking-widest">
+                      {loading ? persona.eyebrow : `${suggestions[persona.id].length} газар`}
+                    </span>
                   </div>
-                  <h3 className="text-2xl font-extrabold text-white">{persona.title}</h3>
-                  <p className="mt-2 text-sm leading-6 text-lounge-muted opacity-90 md:opacity-0 md:transition md:group-hover:opacity-100">
+                  <h3 className="text-base font-extrabold text-white md:text-2xl">{persona.title}</h3>
+                  <p className="mt-2 hidden text-sm leading-6 text-lounge-muted md:block md:opacity-0 md:transition md:group-hover:opacity-100">
                     {persona.text}
                   </p>
                 </div>
@@ -191,7 +179,7 @@ export default function NeedsDiscovery() {
           })}
         </section>
 
-        <section>
+        <section ref={resultsRef} className="scroll-mt-4" aria-live="polite">
           <div className="mb-8 flex flex-col justify-between gap-5 md:flex-row md:items-end">
             <div>
               <h2 className="text-3xl font-extrabold text-[#e8e1db]">{resultCopy.title}</h2>
@@ -201,7 +189,7 @@ export default function NeedsDiscovery() {
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-lounge-muted" />
               <input
                 value={query}
-                onChange={(event) => setQuery(event.target.value)}
+                onChange={(event) => { setQuery(event.target.value); setVisibleCount(6); }}
                 placeholder="Нэр, хаяг, тайлбараар хайх..."
                 className="w-full border border-lounge-border bg-lounge-card py-3 pl-10 pr-4 text-sm text-white outline-none focus:border-lounge-accent"
               />
@@ -213,7 +201,7 @@ export default function NeedsDiscovery() {
               <Loader2 className="h-9 w-9 animate-spin text-lounge-accent" />
               Ачаалж байна...
             </div>
-          ) : error ? (
+          ) : error && items.length === 0 ? (
             <div className="border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-300">
               {error}
             </div>
@@ -223,7 +211,7 @@ export default function NeedsDiscovery() {
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
+              <div key={activePersona} className="grid grid-cols-1 gap-5 [animation:lounge-fade-in_0.25s_ease-out] md:grid-cols-3">
                 {visibleItems.map((org) => (
                   <LoungeCard key={org.id} org={org} />
                 ))}
@@ -265,7 +253,7 @@ function LoungeCard({ org }) {
         />
         <div className="absolute right-4 top-4 flex items-center gap-1 bg-[#15130f]/80 px-3 py-1 text-xs font-black text-lounge-accent backdrop-blur">
           <Sparkles className="h-3.5 w-3.5 fill-current" />
-          Тохирол: {Number(org.matchScore || 0)}
+          {org.match.percent}% тохирно
         </div>
       </div>
       <div className="p-5">
@@ -277,6 +265,15 @@ function LoungeCard({ org }) {
             </p>
           </div>
         </div>
+        {org.match.reasons.length > 0 && (
+          <ul className="mb-4 flex flex-wrap gap-2">
+            {org.match.reasons.map((reason) => (
+              <li key={reason} className="rounded-full border border-lounge-accent/40 bg-lounge-accent/10 px-3 py-1 text-xs font-semibold text-lounge-accent">
+                {reason}
+              </li>
+            ))}
+          </ul>
+        )}
         <div className="mb-5 flex flex-wrap gap-3 text-sm text-lounge-muted">
           <span className="flex items-center gap-1">
             <MapPin className="h-4 w-4 text-lounge-accent" />

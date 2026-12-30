@@ -38,7 +38,12 @@ function findNearby({ parsedLat, parsedLng, radiusMeters, search, requestedTable
         ) AS "distanceMeters",
         COUNT(t.id)::int AS "tableCount",
         COUNT(t.id) FILTER (WHERE t.status = 'available')::int AS "availableTableCount",
-        COUNT(t.id) FILTER (WHERE t.type = 'vip')::int AS "vipTableCount"
+        COUNT(t.id) FILTER (WHERE t.type = 'vip')::int AS "vipTableCount",
+        MAX(t.capacity) FILTER (WHERE t.status <> 'disabled')::int AS "maxCapacity",
+        ARRAY(
+          SELECT DISTINCT m.category::text FROM menu_items m
+          WHERE m.organization_id = o.id AND m.is_available = true
+        ) AS "menuCategories"
       FROM organizations o
       LEFT JOIN tables t ON t.organization_id = o.id
       WHERE
