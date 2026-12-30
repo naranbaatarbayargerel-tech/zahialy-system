@@ -8,7 +8,7 @@ test('requests ride out a Render wake-up but surface a real rate limit at once',
   Object.defineProperty(globalThis, 'localStorage', { value: { getItem: () => null }, configurable: true, writable: true });
   const server = await createServer({ server: { middlewareMode: true }, appType: 'custom', optimizeDeps: { noDiscovery: true } });
   try {
-    const { request } = await server.ssrLoadModule('/src/utils/api.js');
+    const { publicApi, request } = await server.ssrLoadModule('/src/utils/api.js');
     let calls = 0;
     globalThis.fetch = async () => {
       calls += 1;
@@ -17,6 +17,11 @@ test('requests ride out a Render wake-up but surface a real rate limit at once',
         : Response.json({ data: 'ok' });
     };
     assert.deepEqual(await request('/reservations', { method: 'POST' }), { data: 'ok' });
+    assert.equal(calls, 2);
+
+    // Booking starts with this check, which otherwise never retries.
+    calls = 0;
+    assert.deepEqual(await publicApi.checkReservationService(), { data: 'ok' });
     assert.equal(calls, 2);
 
     calls = 0;

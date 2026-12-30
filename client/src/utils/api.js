@@ -111,7 +111,7 @@ async function performRequest(path, options) {
       // Render's edge rejected this before our gateway saw it, so any method can
       // be resent. The request deadline bounds how long we wait for the wake-up.
       const waking = response.status === 429 && response.headers.has('x-render-routing');
-      if (waking && maxRetries > 0) {
+      if (waking) {
         await response.body?.cancel();
         await sleep(WAKE_RETRY_DELAY_MS, signal);
         attempt -= 1;
@@ -140,7 +140,7 @@ async function performRequest(path, options) {
           message = errorData.message || errorData.error || message;
         } else {
           const text = await response.text();
-          if (waking || [502, 503, 504].includes(response.status)) {
+          if ([502, 503, 504].includes(response.status)) {
             message = 'Сервер түр холбогдохгүй байна. Түр хүлээгээд дахин оролдоно уу.';
           } else if (text) {
             message = `${message}: ${text.slice(0, 220)}`;

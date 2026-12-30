@@ -1,3 +1,5 @@
+const { isWaking } = require("./renderWake");
+
 const RETRY_STATUS_CODES = new Set([502, 503, 504]);
 const HOP_BY_HOP_HEADERS = new Set([
   "connection",
@@ -10,12 +12,6 @@ const HOP_BY_HOP_HEADERS = new Set([
   "transfer-encoding",
   "upgrade",
 ]);
-
-// Render's edge answers 429 with this header while a free service is asleep.
-// The request never reached the service, so even a write is safe to resend.
-function isWaking(response) {
-  return response.status === 429 && response.headers.has("x-render-routing");
-}
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));

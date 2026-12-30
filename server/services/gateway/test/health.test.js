@@ -40,3 +40,17 @@ test('registration warmup verifies the auth upstream and refuses the wrong servi
   await check({}, wrong);
   assert.equal(wrong.statusCode, 503);
 });
+
+test('reservation readiness waits for a sleeping Render service instead of failing the booking', async t => {
+  let calls = 0;
+  t.mock.method(global, 'fetch', async () => {
+    calls += 1;
+    return calls === 1
+      ? new Response('Too Many Requests', { status: 429, headers: { 'x-render-routing': 'hibernate-rate-limited' } })
+      : new Response(JSON.stringify({ status: 'ok', service: 'reservation-service' }));
+  });
+  const res = response();
+  await reservationReady({}, res);
+  assert.equal(res.statusCode, 200);
+  assert.equal(calls, 2);
+});
