@@ -38,6 +38,9 @@ const SOCKET_URL =
 const TRANSIENT_RETRY_STATUSES = new Set([429, 502, 503, 504]);
 const RETRY_DELAYS_MS = [800, 1500, 3000];
 const MAX_TRANSIENT_RETRIES = RETRY_DELAYS_MS.length;
+// A longer Retry-After is a real block: show its message instead of waiting it out.
+const MAX_RETRY_AFTER_MS = 5000;
+const WAKE_RETRY_DELAY_MS = 3000;
 
 function sleep(ms, signal) {
   return new Promise((resolve, reject) => {
@@ -105,16 +108,25 @@ async function performRequest(path, options) {
     }
 
     if (!response.ok) {
+      // Render's edge rejected this before our gateway saw it, so any method can
+      // be resent. The request deadline bounds how long we wait for the wake-up.
+      const waking = response.status === 429 && response.headers.has('x-render-routing');
+      if (waking && maxRetries > 0) {
+        await response.body?.cancel();
+        await sleep(WAKE_RETRY_DELAY_MS, signal);
+        attempt -= 1;
+        continue;
+      }
+
+      const retryAfterMs = Number(response.headers.get('retry-after')) * 1000 || 0;
       const canRetry =
         attempt < maxRetries &&
         TRANSIENT_RETRY_STATUSES.has(response.status) &&
+        retryAfterMs <= MAX_RETRY_AFTER_MS &&
         isIdempotent;
 
       if (canRetry) {
-        const retryAfterHeader = Number(response.headers.get('retry-after'));
-        const delayMs = Number.isFinite(retryAfterHeader) && retryAfterHeader > 0
-          ? retryAfterHeader * 1000
-          : RETRY_DELAYS_MS[attempt];
+        const delayMs = retryAfterMs > 0 ? retryAfterMs : RETRY_DELAYS_MS[attempt];
         await response.body?.cancel();
         await sleep(delayMs, signal);
         continue;
@@ -128,7 +140,7 @@ async function performRequest(path, options) {
           message = errorData.message || errorData.error || message;
         } else {
           const text = await response.text();
-          if ([502, 503, 504].includes(response.status)) {
+          if (waking || [502, 503, 504].includes(response.status)) {
             message = 'Сервер түр холбогдохгүй байна. Түр хүлээгээд дахин оролдоно уу.';
           } else if (text) {
             message = `${message}: ${text.slice(0, 220)}`;

@@ -97,9 +97,6 @@ LOUNGE_SERVICE_URL=https://lounge-lounge-service.onrender.com
 RESERVATION_SERVICE_URL=https://lounge-reservation-service.onrender.com
 PAYMENT_SERVICE_URL=https://lounge-payment-service.onrender.com
 NOTIFICATION_SERVICE_URL=https://lounge-notification-service.onrender.com
-RATE_LIMIT_WINDOW_MS=1000
-RATE_LIMIT_MAX_REQUESTS=100
-RATE_LIMIT_BLOCK_MS=1800000
 ```
 
 ## Vercel Client

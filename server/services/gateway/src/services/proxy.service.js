@@ -11,6 +11,12 @@ const HOP_BY_HOP_HEADERS = new Set([
   "upgrade",
 ]);
 
+// Render's edge answers 429 with this header while a free service is asleep.
+// The request never reached the service, so even a write is safe to resend.
+function isWaking(response) {
+  return response.status === 429 && response.headers.has("x-render-routing");
+}
+
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -58,10 +64,12 @@ function requestHeaders(req) {
 function serviceProxy(target, options = {}) {
   const retries = options.retries ?? 2;
   const retryDelayMs = options.retryDelayMs ?? 1500;
+  const wakeRetryDelayMs = options.wakeRetryDelayMs ?? 2500;
   const timeoutMs = options.timeoutMs ?? 25000;
 
   return async (req, res) => {
     let body = null;
+    let waking = false;
     const canRetry = req.method === "GET" || req.method === "HEAD";
     // Share one deadline across retries and response-body consumption.
     const signal = AbortSignal.timeout(timeoutMs);
@@ -77,6 +85,15 @@ function serviceProxy(target, options = {}) {
           redirect: "manual",
           signal,
         });
+
+        waking = isWaking(response);
+        if (waking) {
+          await response.arrayBuffer();
+          await sleep(wakeRetryDelayMs);
+          signal.throwIfAborted();
+          attempt -= 1; // Only the shared deadline limits waiting for a wake-up.
+          continue;
+        }
 
         if (canRetry && RETRY_STATUS_CODES.has(response.status) && attempt < retries) {
           await response.arrayBuffer();
@@ -97,6 +114,10 @@ function serviceProxy(target, options = {}) {
         return res.send(responseBody);
       }
     } catch (err) {
+      if (waking && err.name === "TimeoutError" && !res.headersSent) {
+        // Not 429: the visitor did nothing wrong, the service is still starting.
+        return res.status(503).json({ message: "Сервер асаж байна. Түр хүлээгээд дахин оролдоно уу." });
+      }
       handleProxyError(target, err, req, res);
     }
   };

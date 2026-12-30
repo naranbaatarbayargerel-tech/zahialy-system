@@ -70,3 +70,56 @@ test('proxy retries reads, forwards writes once, and returns decompressed bodies
   assert.equal(compressed.headers.get('content-encoding'), null);
   assert.deepEqual(await compressed.json(), { ok: true });
 });
+
+function startGateway(t, target, options) {
+  const proxy = serviceProxy(target, options);
+  const gateway = http.createServer((req, res) => {
+    req.originalUrl = req.url;
+    res.status = code => { res.statusCode = code; return res; };
+    res.send = body => res.end(body);
+    res.json = value => res.end(JSON.stringify(value));
+    proxy(req, res);
+  });
+  t.after(() => { gateway.closeAllConnections(); gateway.close(); });
+  return listen(gateway);
+}
+
+test('proxy waits out a sleeping Render service, including for writes', async t => {
+  const bodies = [];
+  let calls = 0;
+  const upstream = http.createServer(async (req, res) => {
+    calls += 1;
+    if (calls <= 4) {
+      req.resume();
+      res.writeHead(429, { 'x-render-routing': 'hibernate-rate-limited' });
+      return res.end();
+    }
+    let body = '';
+    for await (const chunk of req) body += chunk;
+    bodies.push(body);
+    res.end('created');
+  });
+  t.after(() => { upstream.closeAllConnections(); upstream.close(); });
+  const base = await startGateway(t, await listen(upstream), { wakeRetryDelayMs: 1 });
+  const response = await fetch(base, { method: 'POST', body: '{"a":1}' });
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), 'created');
+  assert.deepEqual(bodies, ['{"a":1}']);
+});
+
+test('proxy reports 503 when a service never wakes, and passes real 429s through', async t => {
+  let calls = 0;
+  const upstream = http.createServer((req, res) => {
+    calls += 1;
+    res.writeHead(429, req.url === '/asleep' ? { 'x-render-routing': 'hibernate-rate-limited' } : {});
+    res.end('{}');
+  });
+  t.after(() => { upstream.closeAllConnections(); upstream.close(); });
+  const base = await startGateway(t, await listen(upstream), { wakeRetryDelayMs: 20, timeoutMs: 150 });
+  const asleep = await fetch(`${base}/asleep`);
+  assert.equal(asleep.status, 503);
+  assert.match((await asleep.json()).message, /асаж байна/);
+  calls = 0;
+  assert.equal((await fetch(`${base}/limited`)).status, 429);
+  assert.equal(calls, 1);
+});
