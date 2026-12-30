@@ -111,6 +111,7 @@ async function sendWithResend({ from, to, subject, text, html }) {
     const body = await response.text();
     const error = new Error(`Resend имэйл илгээхэд алдаа гарлаа: ${body}`);
     error.statusCode = 502;
+    error.providerStatus = response.status;
     throw error;
   }
 
@@ -143,6 +144,7 @@ async function sendWithBrevo({ from, to, subject, text, html }) {
     const body = await response.text();
     const error = new Error(`Brevo имэйл илгээхэд алдаа гарлаа: ${body}`);
     error.statusCode = 502;
+    error.providerStatus = response.status;
     throw error;
   }
 
@@ -172,6 +174,7 @@ async function sendWithSendGridApi({ from, to, subject, text, html }) {
     const body = await response.text();
     const error = new Error(`SendGrid имэйл илгээхэд алдаа гарлаа: ${body}`);
     error.statusCode = 502;
+    error.providerStatus = response.status;
     throw error;
   }
 

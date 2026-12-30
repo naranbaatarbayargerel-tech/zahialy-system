@@ -38,8 +38,11 @@ test('OTP is returned only through real email; delivery failure removes the unde
     assert.equal(Object.hasOwn(result, 'code'), false);
     assert.equal(removed, 0);
     failDelivery = true;
-    await assert.rejects(sendReservationOtp({ email: 'guest@example.com', reservationId: 1 }), { statusCode: 503 });
-    assert.equal(removed, 1);
+    // More failures than the send limit: our own outage must not turn into a 429.
+    for (let i = 0; i < 7; i++) {
+      await assert.rejects(sendReservationOtp({ email: 'guest@example.com', reservationId: 1 }), { statusCode: 503 });
+    }
+    assert.equal(removed, 7);
     assert.equal(delivered, 1);
   } finally {
     paths.forEach((path, i) => { if (saved[i]) require.cache[path] = saved[i]; else delete require.cache[path]; });

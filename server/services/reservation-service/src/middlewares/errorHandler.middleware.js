@@ -5,7 +5,8 @@ function errorHandler(err, req, res, next) {
     console.error(`[reservation-service] ${req.method} ${req.originalUrl}`, err);
   }
   res.status(statusCode).json({
-    message: isUnexpected ? "Серверийн дотоод алдаа гарлаа." : err.message || "Серверийн дотоод алдаа гарлаа.",
+    ...(err.expose && { code: err.code }),
+    message: isUnexpected && !err.expose ? "Серверийн дотоод алдаа гарлаа." : err.message || "Серверийн дотоод алдаа гарлаа.",
   });
 }
 

@@ -3,6 +3,7 @@ const httpError = require("../../utils/httpError");
 const generateOtp = require("../../utils/genrateOtp");
 const createAttemptLimiter = require("../../utils/attemptLimiter");
 const sendEmail = require("../../utils/sendEmail");
+const emailFailure = require("../../utils/emailFailure");
 const { emitToOrganization } = require("../../socket");
 const { createReservationNotification } = require("../notification/notification.service");
 const { requireBookingAccess } = require('../../utils/subscription');
@@ -114,16 +115,18 @@ async function sendReservationOtp({ email, reservationId }) {
     `,
     });
   } catch (error) {
+    otpSends.refund(normalizedEmail);
+    const failure = emailFailure(error);
     let deliveryError = String(error.message || error.name);
     for (const secret of [process.env.BREVO_API_KEY, process.env.RESEND_API_KEY, process.env.SENDGRID_API_KEY, process.env.SMTP_PASS]) {
       if (secret) deliveryError = deliveryError.split(secret).join('[redacted]');
     }
-    console.error('[reservation-otp] email delivery failed:', deliveryError.slice(0, 800));
+    console.error(`[reservation-otp] email delivery failed (${failure.code}):`, deliveryError.slice(0, 800));
     // An undelivered code must never be returned to the browser as a fallback.
     await prisma.verificationCode.delete({ where: { id: verificationCode.id } }).catch(() => {
       console.error('[reservation-otp] failed to remove undelivered code');
     });
-    throw httpError(503, 'Баталгаажуулах имэйл илгээж чадсангүй. Түр хүлээгээд дахин оролдоно уу.');
+    throw failure;
   }
 
   return {
