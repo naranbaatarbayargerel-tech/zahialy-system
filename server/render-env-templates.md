@@ -15,7 +15,7 @@ TZ=Asia/Ulaanbaatar
 DATABASE_URL=
 DATABASE_REQUIRE_SSL=true
 DATABASE_SSL_MODE=require
-DATABASE_SSL_REJECT_UNAUTHORIZED=
+DATABASE_SSL_REJECT_UNAUTHORIZED=<SAME_VALUE_AS_THE_RESERVATION_SERVICE>
 JWT_SECRET=
 JWT_EXPIRES_IN=7d
 BREVO_API_KEY=
@@ -26,6 +26,10 @@ QPAY_CLIENT_SECRET=
 QPAY_INVOICE_CODE=
 QPAY_CALLBACK_URL=
 ```
+
+An empty `DATABASE_SSL_REJECT_UNAUTHORIZED` counts as `true`, which refuses a
+self-signed database certificate. Without `BREVO_API_KEY` and `EMAIL_FROM`
+bookings stop at `EMAIL_NOT_CONFIGURED`.
 
 Keep `JWT_SECRET` identical or every owner is signed out. The `*_SERVICE_URL`
 values are ignored in this mode. Check `/health/reservations` and a booking,

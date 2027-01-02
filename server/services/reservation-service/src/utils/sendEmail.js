@@ -181,11 +181,18 @@ async function sendWithSendGridApi({ from, to, subject, text, html }) {
   return { accepted: [to] };
 }
 
+// Resend only delivers to everyone from a verified domain of your own.
+function hasResendSender() {
+  const from = process.env.EMAIL_FROM;
+  return Boolean(from) && from !== "onboarding@resend.dev" && !from.endsWith("@gmail.com");
+}
+
 async function sendEmail({ to, subject, text, html }) {
-  if (hasResendConfig()) {
+  // A leftover Resend key that cannot send must not block a working Brevo setup.
+  if (hasResendConfig() && (hasResendSender() || !hasBrevoConfig())) {
     const from = process.env.EMAIL_FROM;
 
-    if (!from || from === "onboarding@resend.dev" || from.endsWith("@gmail.com")) {
+    if (!hasResendSender()) {
       const error = new Error("Resend ашиглан бүх хэрэглэгч рүү код илгээхийн тулд verified domain sender хэрэгтэй. Render дээр EMAIL_FROM=noreply@your-domain.mn гэж Resend дээр баталгаажсан domain-ийн email тавина уу.");
       error.statusCode = 503;
       throw error;
@@ -207,7 +214,7 @@ async function sendEmail({ to, subject, text, html }) {
   const transporter = await createTransporter();
 
   if (!transporter) {
-    const error = new Error("Имэйл үйлчилгээ тохируулагдаагүй байна. RESEND_API_KEY, SENDGRID_API_KEY эсвэл SMTP_USER/SMTP_PASS шаардлагатай.");
+    const error = new Error("Имэйл үйлчилгээ тохируулагдаагүй байна. BREVO_API_KEY, RESEND_API_KEY, SENDGRID_API_KEY эсвэл SMTP_USER/SMTP_PASS шаардлагатай.");
     error.statusCode = 503;
     throw error;
   }
