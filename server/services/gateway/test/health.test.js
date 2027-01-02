@@ -52,5 +52,5 @@ test('reservation readiness waits for a sleeping Render service instead of faili
   const res = response();
   await reservationReady({}, res);
   assert.equal(res.statusCode, 200);
-  assert.equal(calls, 2);
+  assert.equal(calls, 3); // rejected, shared wake-up poll, then the real answer
 });

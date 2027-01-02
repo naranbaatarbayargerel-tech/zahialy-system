@@ -85,6 +85,7 @@ export default function NeedsDiscovery() {
   const [visibleCount, setVisibleCount] = useState(6);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
   const resultsRef = useRef(null);
 
   useEffect(() => {
@@ -108,7 +109,13 @@ export default function NeedsDiscovery() {
     return () => {
       mounted = false;
     };
-  }, [activePersona]);
+  }, [activePersona, reloadKey]);
+
+  const retry = () => {
+    setLoading(true);
+    setError('');
+    setReloadKey((key) => key + 1);
+  };
 
   const selectPersona = (id) => {
     setActivePersona(id);
@@ -166,7 +173,7 @@ export default function NeedsDiscovery() {
                   <div className="mb-2 flex items-center gap-2 text-lounge-accent">
                     <Icon className="h-5 w-5" />
                     <span className="text-xs font-black md:uppercase md:tracking-widest">
-                      {loading ? persona.eyebrow : `${suggestions[persona.id].length} газар`}
+                      {items.length === 0 ? persona.eyebrow : `${suggestions[persona.id].length} газар`}
                     </span>
                   </div>
                   <h3 className="text-base font-extrabold text-white md:text-2xl">{persona.title}</h3>
@@ -203,7 +210,14 @@ export default function NeedsDiscovery() {
             </div>
           ) : error && items.length === 0 ? (
             <div className="border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-300">
-              {error}
+              <p>{error}</p>
+              <button
+                type="button"
+                onClick={retry}
+                className="mt-4 rounded-full border border-lounge-accent px-5 py-2 font-bold text-lounge-accent transition hover:bg-lounge-accent/10"
+              >
+                Дахин оролдох
+              </button>
             </div>
           ) : visibleItems.length === 0 ? (
             <div className="border border-lounge-border bg-lounge-card p-8 text-center text-sm text-lounge-muted">

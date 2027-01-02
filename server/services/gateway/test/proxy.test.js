@@ -94,6 +94,7 @@ test('proxy waits out a sleeping Render service, including for writes', async t 
       res.writeHead(429, { 'x-render-routing': 'hibernate-rate-limited' });
       return res.end();
     }
+    if (req.url === '/health') return res.end('ok'); // the wake-up poll
     let body = '';
     for await (const chunk of req) body += chunk;
     bodies.push(body);
@@ -110,8 +111,8 @@ test('proxy waits out a sleeping Render service, including for writes', async t 
 test('proxy reports 503 when a service never wakes, and passes real 429s through', async t => {
   let calls = 0;
   const upstream = http.createServer((req, res) => {
-    calls += 1;
-    res.writeHead(429, req.url === '/asleep' ? { 'x-render-routing': 'hibernate-rate-limited' } : {});
+    if (req.url === '/limited') calls += 1;
+    res.writeHead(429, req.url !== '/limited' ? { 'x-render-routing': 'hibernate-rate-limited' } : {});
     res.end('{}');
   });
   t.after(() => { upstream.closeAllConnections(); upstream.close(); });
@@ -119,7 +120,6 @@ test('proxy reports 503 when a service never wakes, and passes real 429s through
   const asleep = await fetch(`${base}/asleep`);
   assert.equal(asleep.status, 503);
   assert.match((await asleep.json()).message, /асаж байна/);
-  calls = 0;
   assert.equal((await fetch(`${base}/limited`)).status, 429);
   assert.equal(calls, 1);
 });

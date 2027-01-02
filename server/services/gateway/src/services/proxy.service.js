@@ -1,4 +1,4 @@
-const { isWaking } = require("./renderWake");
+const { isChallenged, isWaking, waitUntilAwake } = require("./renderWake");
 
 const RETRY_STATUS_CODES = new Set([502, 503, 504]);
 const HOP_BY_HOP_HEADERS = new Set([
@@ -85,10 +85,19 @@ function serviceProxy(target, options = {}) {
         waking = isWaking(response);
         if (waking) {
           await response.arrayBuffer();
-          await sleep(wakeRetryDelayMs);
-          signal.throwIfAborted();
+          await waitUntilAwake(target, { signal, retryDelayMs: wakeRetryDelayMs });
           attempt -= 1; // Only the shared deadline limits waiting for a wake-up.
           continue;
+        }
+
+        if (isChallenged(response)) {
+          await response.arrayBuffer();
+          console.error(`[gateway] Cloudflare challenged ${req.method} ${req.path} -> ${target}`);
+          res.setHeader("Retry-After", "60");
+          return res.status(503).json({
+            code: "UPSTREAM_CHALLENGED",
+            message: "Сервер түр холбогдохгүй байна. 1 минутын дараа дахин оролдоно уу.",
+          });
         }
 
         if (canRetry && RETRY_STATUS_CODES.has(response.status) && attempt < retries) {

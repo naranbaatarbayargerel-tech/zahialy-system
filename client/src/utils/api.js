@@ -41,6 +41,7 @@ const MAX_TRANSIENT_RETRIES = RETRY_DELAYS_MS.length;
 // A longer Retry-After is a real block: show its message instead of waiting it out.
 const MAX_RETRY_AFTER_MS = 5000;
 const WAKE_RETRY_DELAY_MS = 3000;
+const UNAVAILABLE_MESSAGE = 'Сервер түр холбогдохгүй байна. Түр хүлээгээд дахин оролдоно уу.';
 
 function sleep(ms, signal) {
   return new Promise((resolve, reject) => {
@@ -89,6 +90,7 @@ async function performRequest(path, options) {
   const isIdempotent = method === 'GET' || method === 'HEAD';
   const maxRetries = options.maxRetries ?? MAX_TRANSIENT_RETRIES;
   const signal = options.signal;
+  let wakeDelayMs = WAKE_RETRY_DELAY_MS;
 
   for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
     let response;
@@ -113,13 +115,17 @@ async function performRequest(path, options) {
       const waking = response.status === 429 && response.headers.has('x-render-routing');
       if (waking) {
         await response.body?.cancel();
-        await sleep(WAKE_RETRY_DELAY_MS, signal);
+        await sleep(wakeDelayMs, signal);
+        wakeDelayMs *= 1.5;
         attempt -= 1;
         continue;
       }
 
       const retryAfterMs = Number(response.headers.get('retry-after')) * 1000 || 0;
+      // Cloudflare's robot check: fetch cannot pass it, and retrying prolongs it.
+      const challenged = response.headers.get('cf-mitigated') === 'challenge';
       const canRetry =
+        !challenged &&
         attempt < maxRetries &&
         TRANSIENT_RETRY_STATUSES.has(response.status) &&
         retryAfterMs <= MAX_RETRY_AFTER_MS &&
@@ -140,8 +146,9 @@ async function performRequest(path, options) {
           message = errorData.message || errorData.error || message;
         } else {
           const text = await response.text();
-          if ([502, 503, 504].includes(response.status)) {
-            message = 'Сервер түр холбогдохгүй байна. Түр хүлээгээд дахин оролдоно уу.';
+          // An HTML page comes from an edge in front of our API, never from it.
+          if ([502, 503, 504].includes(response.status) || contentType.includes('text/html')) {
+            message = UNAVAILABLE_MESSAGE;
           } else if (text) {
             message = `${message}: ${text.slice(0, 220)}`;
           }

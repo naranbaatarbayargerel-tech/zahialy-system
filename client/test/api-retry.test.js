@@ -31,6 +31,15 @@ test('requests ride out a Render wake-up but surface a real rate limit at once',
     };
     await assert.rejects(request('/organizations/1'), /Хэт олон хүсэлт/);
     assert.equal(calls, 1);
+
+    // Cloudflare's robot check is asked once and its HTML never reaches the page.
+    calls = 0;
+    globalThis.fetch = async () => {
+      calls += 1;
+      return new Response('<!DOCTYPE html><title>Just a moment...</title>', { status: 429, headers: { 'cf-mitigated': 'challenge', 'content-type': 'text/html' } });
+    };
+    await assert.rejects(request('/organizations/1'), { message: 'Сервер түр холбогдохгүй байна. Түр хүлээгээд дахин оролдоно уу.' });
+    assert.equal(calls, 1);
   } finally {
     await server.close();
     globalThis.window = saved.window;
