@@ -2,6 +2,36 @@
 
 Replace the placeholder values before saving. Use the same `JWT_SECRET` value in every service that has `JWT_SECRET`.
 
+## One Render service instead of six
+
+Free services sleep and reach each other only through Render's public edge,
+which answers the gateway with 429. To run all services inside the gateway, add
+the following to the gateway service only, copying each value from the service
+that has it now:
+
+```env
+RUN_ALL_SERVICES=true
+TZ=Asia/Ulaanbaatar
+DATABASE_URL=
+DATABASE_REQUIRE_SSL=true
+DATABASE_SSL_MODE=require
+DATABASE_SSL_REJECT_UNAUTHORIZED=
+JWT_SECRET=
+JWT_EXPIRES_IN=7d
+BREVO_API_KEY=
+EMAIL_FROM=
+QPAY_BASE_URL=
+QPAY_CLIENT_ID=
+QPAY_CLIENT_SECRET=
+QPAY_INVOICE_CODE=
+QPAY_CALLBACK_URL=
+```
+
+Keep `JWT_SECRET` identical or every owner is signed out. The `*_SERVICE_URL`
+values are ignored in this mode. Check `/health/reservations` and a booking,
+then suspend the other five services. To go back, resume them and delete
+`RUN_ALL_SERVICES`.
+
 ## Shared Values
 
 ```env

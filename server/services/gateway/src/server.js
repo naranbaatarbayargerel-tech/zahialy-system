@@ -1,10 +1,22 @@
 const http = require("http");
-const app = require("./app");
+const { shouldEmbed, startEmbeddedServices } = require("./embeddedServices");
 
 const PORT = process.env.PORT || 3000;
-const server = http.createServer(app);
-server.setMaxListeners(50);
 
-server.listen(PORT, () => {
-  console.log(`API Gateway ${PORT} \u043f\u043e\u0440\u0442 \u0434\u044d\u044d\u0440 \u0430\u0441\u043b\u0430\u0430.`);
+async function start() {
+  if (shouldEmbed()) await startEmbeddedServices();
+
+  // Loaded afterwards so it picks up the embedded services' addresses.
+  const app = require("./app");
+  const server = http.createServer(app);
+  server.setMaxListeners(50);
+
+  server.listen(PORT, () => {
+    console.log(`API Gateway ${PORT} порт дээр аслаа.`);
+  });
+}
+
+start().catch((error) => {
+  console.error("[gateway] failed to start:", error);
+  process.exit(1);
 });
