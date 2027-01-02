@@ -258,10 +258,16 @@ body.reservation-modal-open nav.fixed {
   justify-content: center !important;
   padding: 12px;
   height: var(--reservation-modal-height, 100dvh) !important;
-  overflow: hidden !important;
   isolation: isolate;
   overscroll-behavior: none;
   transform: none !important;
+}
+
+/* The dialog follows the visible area above the keyboard, but the backdrop must
+   also cover what lies behind the keyboard and Safari's translucent bars. */
+.reservation-modal-backdrop {
+  top: -100vh;
+  bottom: -100vh;
 }
 
 .reservation-modal-panel {
@@ -303,6 +309,52 @@ body.reservation-modal-open nav.fixed {
 }
 
 @media (max-width: 640px) {
+  body.reservation-modal-open {
+    background-color: #060504;
+  }
+
+  body.reservation-modal-open #root {
+    visibility: hidden;
+  }
+
+  /* Tighten the form so every field and the button fit above the keyboard. */
+  .reservation-keyboard-open .reservation-modal-root {
+    padding: 8px;
+  }
+
+  .reservation-keyboard-open .reservation-modal-panel {
+    max-height: calc(var(--reservation-modal-height, 100dvh) - 16px) !important;
+  }
+
+  .reservation-keyboard-open .reservation-modal-header {
+    padding: 8px 16px 6px;
+  }
+
+  .reservation-keyboard-open :is(.reservation-modal-header p, .reservation-hint) {
+    display: none;
+  }
+
+  .reservation-keyboard-open .reservation-modal-scroll {
+    padding: 0 12px 12px;
+  }
+
+  .reservation-keyboard-open .reservation-booking-form {
+    gap: 10px;
+  }
+
+  .reservation-keyboard-open .reservation-field {
+    min-height: 44px;
+  }
+
+  .reservation-keyboard-open .reservation-field input {
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+
+  .reservation-keyboard-open .reservation-booking-form button[type='submit'] {
+    min-height: 46px;
+  }
+
   .reservation-modal-panel {
     position: relative !important;
     inset: auto !important;

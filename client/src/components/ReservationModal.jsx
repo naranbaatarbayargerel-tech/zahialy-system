@@ -5,7 +5,7 @@ import OtpCountdown from './OtpCountdown';
 import { X, Minus, Plus, Loader2, CheckCircle } from 'lucide-react';
 
 const FIELD_GROUP = 'divide-y divide-lounge-border/25 overflow-hidden rounded-2xl bg-lounge-black';
-const FIELD_ROW = 'flex min-h-[50px] items-center gap-3 px-4 transition-colors focus-within:bg-lounge-dark';
+const FIELD_ROW = 'reservation-field flex min-h-[50px] items-center gap-3 px-4 transition-colors focus-within:bg-lounge-dark';
 const FIELD_LABEL = 'shrink-0 text-sm text-lounge-muted';
 const FIELD_INPUT = 'min-w-0 flex-1 bg-transparent py-3 text-base text-white outline-none placeholder:text-lounge-muted/50';
 const PRIMARY_BUTTON = 'flex min-h-[52px] w-full touch-manipulation items-center justify-center gap-2 rounded-2xl bg-lounge-accent px-4 text-base font-bold text-lounge-black transition hover:bg-lounge-accent-light focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lounge-accent disabled:pointer-events-none disabled:opacity-60';
@@ -45,6 +45,9 @@ export default function ReservationModal({ organization, table, onClose, onSucce
       const viewport = window.visualViewport;
       root.style.setProperty('--reservation-modal-top', `${viewport?.offsetTop || 0}px`);
       root.style.setProperty('--reservation-modal-height', `${viewport?.height || window.innerHeight}px`);
+      // The on-screen keyboard shrinks only the visual viewport; undo any pinch zoom.
+      const visibleHeight = viewport ? viewport.height * viewport.scale : window.innerHeight;
+      document.body.classList.toggle('reservation-keyboard-open', window.innerHeight - visibleHeight > 150);
     };
 
     document.documentElement.style.overflow = 'hidden';
@@ -64,7 +67,7 @@ export default function ReservationModal({ organization, table, onClose, onSucce
       window.removeEventListener('resize', syncViewport);
       root.style.removeProperty('--reservation-modal-top');
       root.style.removeProperty('--reservation-modal-height');
-      document.body.classList.remove('reservation-modal-open');
+      document.body.classList.remove('reservation-modal-open', 'reservation-keyboard-open');
       document.documentElement.style.overflow = previousHtmlOverflow;
       document.body.style.overflow = previousOverflow;
       document.body.style.position = previousPosition;
@@ -194,10 +197,10 @@ export default function ReservationModal({ organization, table, onClose, onSucce
 
   const modalContent = (
     <div className="reservation-modal-root fixed inset-0 flex items-center justify-center p-3 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="reservation-modal-title">
-      <div className="absolute inset-0 z-0 bg-black/85 backdrop-blur-sm" onClick={onClose} />
+      <div className="reservation-modal-backdrop absolute inset-x-0 z-0 bg-black/85 backdrop-blur-sm" onClick={onClose} />
 
       <div className="reservation-modal-panel relative z-10 flex min-h-0 w-full flex-col overflow-hidden border border-lounge-border/40 bg-lounge-card shadow-2xl">
-        <div className="flex shrink-0 items-center justify-between gap-3 px-5 pb-3 pt-4">
+        <div className="reservation-modal-header flex shrink-0 items-center justify-between gap-3 px-5 pb-3 pt-4">
           <div className="min-w-0">
             <h2 id="reservation-modal-title" className="text-xl font-bold text-white">Ширээ захиалах</h2>
             <p className="mt-0.5 truncate text-sm text-lounge-muted">
@@ -224,7 +227,7 @@ export default function ReservationModal({ organization, table, onClose, onSucce
           )}
 
           {step === 1 && (
-            <form onSubmit={handleCreateReservation} className="space-y-4">
+            <form onSubmit={handleCreateReservation} className="reservation-booking-form flex flex-col gap-4">
               <div className={FIELD_GROUP}>
                 <label className={FIELD_ROW}>
                   <span className={FIELD_LABEL}>Огноо</span>
@@ -311,7 +314,7 @@ export default function ReservationModal({ organization, table, onClose, onSucce
               <button type="submit" disabled={loading} className={PRIMARY_BUTTON}>
                 {loading ? <><Loader2 className="h-5 w-5 shrink-0 animate-spin" />{loadingMessage}</> : 'Баталгаажуулах код авах'}
               </button>
-              <p className="text-center text-xs text-lounge-muted">
+              <p className="reservation-hint text-center text-xs text-lounge-muted">
                 Дуусах цагийг ажиллах цагийн дагуу автоматаар тооцно.
               </p>
             </form>
