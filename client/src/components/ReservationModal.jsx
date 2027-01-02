@@ -2,7 +2,14 @@ import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { publicApi } from '../utils/api';
 import OtpCountdown from './OtpCountdown';
-import { X, Calendar, Clock, Users, User, Phone, Mail, Loader2, CheckCircle, Shield } from 'lucide-react';
+import { X, Minus, Plus, Loader2, CheckCircle } from 'lucide-react';
+
+const FIELD_GROUP = 'divide-y divide-lounge-border/25 overflow-hidden rounded-2xl bg-lounge-black';
+const FIELD_ROW = 'flex min-h-[50px] items-center gap-3 px-4 transition-colors focus-within:bg-lounge-dark';
+const FIELD_LABEL = 'shrink-0 text-sm text-lounge-muted';
+const FIELD_INPUT = 'min-w-0 flex-1 bg-transparent py-3 text-base text-white outline-none placeholder:text-lounge-muted/50';
+const PRIMARY_BUTTON = 'flex min-h-[52px] w-full touch-manipulation items-center justify-center gap-2 rounded-2xl bg-lounge-accent px-4 text-base font-bold text-lounge-black transition hover:bg-lounge-accent-light focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lounge-accent disabled:pointer-events-none disabled:opacity-60';
+const STEP_BUTTON = 'flex h-9 w-9 touch-manipulation items-center justify-center rounded-full bg-lounge-accent/15 text-lounge-accent transition hover:bg-lounge-accent/25 disabled:opacity-30';
 
 export default function ReservationModal({ organization, table, onClose, onSuccess }) {
   const [step, setStep] = useState(1);
@@ -92,6 +99,9 @@ export default function ReservationModal({ organization, table, onClose, onSucce
     guestPhone: '',
     guestEmail: '',
   });
+
+  const maxGuests = table?.capacity || Infinity;
+  const guestCount = Number(form.guestCount) || 0;
 
   const updateForm = (field, value) => {
     setForm((prev) => ({ ...prev, [field]: value }));
@@ -186,20 +196,20 @@ export default function ReservationModal({ organization, table, onClose, onSucce
     <div className="reservation-modal-root fixed inset-0 flex items-center justify-center p-3 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="reservation-modal-title">
       <div className="absolute inset-0 z-0 bg-black/85 backdrop-blur-sm" onClick={onClose} />
 
-      <div className="reservation-modal-panel relative z-10 flex min-h-0 w-full flex-col overflow-hidden border border-lounge-primary/30 bg-lounge-card shadow-[0_0_30px_rgba(249,115,22,0.25)] sm:max-w-lg sm:rounded-3xl">
-        <div className="reservation-modal-header sticky top-0 z-10 bg-lounge-card/95 border-b border-lounge-border/60 px-4 py-2.5 flex items-center justify-between sm:px-6 sm:py-4">
-          <div>
-            <h2 id="reservation-modal-title" className="font-extrabold text-lg text-white">Ширээ захиалах</h2>
-            <p className="text-xs text-lounge-muted">
-              Ширээ #{table?.tableNumber} · {table?.capacity} хүн
+      <div className="reservation-modal-panel relative z-10 flex min-h-0 w-full flex-col overflow-hidden border border-lounge-border/40 bg-lounge-card shadow-2xl">
+        <div className="flex shrink-0 items-center justify-between gap-3 px-5 pb-3 pt-4">
+          <div className="min-w-0">
+            <h2 id="reservation-modal-title" className="text-xl font-bold text-white">Ширээ захиалах</h2>
+            <p className="mt-0.5 truncate text-sm text-lounge-muted">
+              Ширээ {table?.tableNumber} · {table?.capacity} хүртэл хүн
             </p>
           </div>
-          <button onClick={onClose} className="p-2 text-lounge-muted hover:text-white rounded-lg">
-            <X className="w-5 h-5" />
+          <button type="button" onClick={onClose} aria-label="Хаах" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-lounge-black text-lounge-muted transition hover:text-white">
+            <X className="h-5 w-5" />
           </button>
         </div>
 
-        <div className="reservation-modal-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:p-6 sm:pb-6">
+        <div className="reservation-modal-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5 pt-1">
           {error && (
             <div className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-sm">
               {error}
@@ -214,113 +224,104 @@ export default function ReservationModal({ organization, table, onClose, onSucce
           )}
 
           {step === 1 && (
-            <form onSubmit={handleCreateReservation} className="reservation-booking-form space-y-3 sm:space-y-4">
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="text-xs text-lounge-muted uppercase tracking-wider mb-1.5 flex items-center gap-1">
-                    <Calendar className="w-3.5 h-3.5 text-lounge-accent" /> Огноо
-                  </label>
+            <form onSubmit={handleCreateReservation} className="space-y-4">
+              <div className={FIELD_GROUP}>
+                <label className={FIELD_ROW}>
+                  <span className={FIELD_LABEL}>Огноо</span>
                   <input
                     type="date"
                     value={form.reservationDate}
                     min={today}
                     onChange={(e) => updateForm('reservationDate', e.target.value)}
-                    className="w-full px-3 py-2.5 bg-lounge-black border border-lounge-border rounded-xl text-sm focus:outline-none focus:border-lounge-accent focus:shadow-[0_0_8px_rgba(6,182,212,0.15)] transition-all"
+                    className={`reservation-picker ${FIELD_INPUT}`}
                     required
                   />
-                </div>
-                <div>
-                  <label className="text-xs text-lounge-muted uppercase tracking-wider mb-1.5 flex items-center gap-1">
-                    <Users className="w-3.5 h-3.5 text-lounge-accent" /> Зочдын тоо
-                  </label>
+                </label>
+                <label className={FIELD_ROW}>
+                  <span className={FIELD_LABEL}>Эхлэх цаг</span>
                   <input
+                    type="time"
+                    value={form.startTime}
+                    onChange={(e) => updateForm('startTime', e.target.value)}
+                    className={`reservation-picker ${FIELD_INPUT}`}
+                    required
+                  />
+                </label>
+                <div className={FIELD_ROW}>
+                  <label htmlFor="reservation-guests" className={`${FIELD_LABEL} flex-1`}>Зочид</label>
+                  <button type="button" aria-label="Зочин хасах" disabled={guestCount <= 1} onClick={() => updateForm('guestCount', guestCount - 1)} className={STEP_BUTTON}>
+                    <Minus className="h-4 w-4" />
+                  </button>
+                  <input
+                    id="reservation-guests"
                     type="number"
+                    inputMode="numeric"
                     min="1"
                     max={table?.capacity}
                     value={form.guestCount}
                     onChange={(e) => updateForm('guestCount', e.target.value)}
-                    className="w-full px-3 py-2.5 bg-lounge-black border border-lounge-border rounded-xl text-sm focus:outline-none focus:border-lounge-accent focus:shadow-[0_0_8px_rgba(6,182,212,0.15)] transition-all"
+                    className="w-8 bg-transparent text-center text-base font-bold text-white outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
                     required
                   />
+                  <button type="button" aria-label="Зочин нэмэх" disabled={guestCount >= maxGuests} onClick={() => updateForm('guestCount', guestCount + 1)} className={STEP_BUTTON}>
+                    <Plus className="h-4 w-4" />
+                  </button>
                 </div>
               </div>
 
-              <div>
-                <label className="text-xs text-lounge-muted uppercase tracking-wider mb-1.5 flex items-center gap-1">
-                  <Clock className="w-3.5 h-3.5 text-lounge-accent" /> Эхлэх цаг
-                </label>
-                <input
-                  type="time"
-                  value={form.startTime}
-                  onChange={(e) => updateForm('startTime', e.target.value)}
-                  className="w-full px-3 py-2.5 bg-lounge-black border border-lounge-border rounded-xl text-sm focus:outline-none focus:border-lounge-accent focus:shadow-[0_0_8px_rgba(6,182,212,0.15)] transition-all"
-                  required
-                />
-                <p className="mt-1.5 text-xs text-lounge-muted">
-                  Дуусах цагийг lounge-ийн ажиллах цагийн дагуу автоматаар тооцно.
-                </p>
-              </div>
-
-              <div className="border-t border-lounge-border/60 pt-4 space-y-3">
-                <p className="text-xs font-semibold text-lounge-accent uppercase tracking-wider">
-                  Холбоо барих мэдээлэл
-                </p>
-
-                <div className="relative">
-                  <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-lounge-muted" />
+              <div className={FIELD_GROUP}>
+                <label className={FIELD_ROW}>
+                  <span className={`${FIELD_LABEL} w-14`}>Нэр</span>
                   <input
                     type="text"
-                    placeholder="Нэр"
+                    autoComplete="name"
+                    placeholder="Таны нэр"
                     value={form.guestName}
                     onChange={(e) => updateForm('guestName', e.target.value)}
-                    className="w-full pl-10 pr-4 py-2.5 bg-lounge-black border border-lounge-border rounded-xl text-sm focus:outline-none focus:border-lounge-accent focus:shadow-[0_0_8px_rgba(6,182,212,0.15)] transition-all"
+                    className={FIELD_INPUT}
                     required
                   />
-                </div>
-
-                <div className="relative">
-                  <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-lounge-muted" />
+                </label>
+                <label className={FIELD_ROW}>
+                  <span className={`${FIELD_LABEL} w-14`}>Утас</span>
                   <input
                     type="tel"
+                    autoComplete="tel"
                     placeholder="Утасны дугаар"
                     value={form.guestPhone}
                     onChange={(e) => updateForm('guestPhone', e.target.value)}
-                    className="w-full pl-10 pr-4 py-2.5 bg-lounge-black border border-lounge-border rounded-xl text-sm focus:outline-none focus:border-lounge-accent focus:shadow-[0_0_8px_rgba(6,182,212,0.15)] transition-all"
+                    className={FIELD_INPUT}
                     required
                   />
-                </div>
-
-                <div className="relative">
-                  <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-lounge-muted" />
+                </label>
+                <label className={FIELD_ROW}>
+                  <span className={`${FIELD_LABEL} w-14`}>Имэйл</span>
                   <input
                     type="email"
-                    placeholder="Имэйл"
+                    autoComplete="email"
+                    placeholder="Имэйл хаяг"
                     value={form.guestEmail}
                     onChange={(e) => updateForm('guestEmail', e.target.value)}
-                    className="w-full pl-10 pr-4 py-2.5 bg-lounge-black border border-lounge-border rounded-xl text-sm focus:outline-none focus:border-lounge-accent focus:shadow-[0_0_8px_rgba(6,182,212,0.15)] transition-all"
+                    className={FIELD_INPUT}
                     required
                   />
-                </div>
+                </label>
               </div>
 
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full touch-manipulation py-3.5 bg-gradient-to-r from-lounge-primary to-lounge-accent text-white font-extrabold rounded-xl hover:shadow-[0_0_15px_rgba(249,115,22,0.4)] transition-all duration-300 disabled:opacity-50 disabled:pointer-events-none"
-              >
-                {loading ? <span className="inline-flex items-center gap-2"><Loader2 className="w-5 h-5 animate-spin" />{loadingMessage}</span> : 'Баталгаажуулах код илгээх'}
+              <button type="submit" disabled={loading} className={PRIMARY_BUTTON}>
+                {loading ? <><Loader2 className="h-5 w-5 shrink-0 animate-spin" />{loadingMessage}</> : 'Баталгаажуулах код авах'}
               </button>
+              <p className="text-center text-xs text-lounge-muted">
+                Дуусах цагийг ажиллах цагийн дагуу автоматаар тооцно.
+              </p>
             </form>
           )}
 
           {step === 2 && !successMessage && (
-            <form onSubmit={handleVerifyOtp} className="space-y-5">
-              <div className="text-center py-4">
-                <Shield className="w-12 h-12 text-lounge-accent mx-auto mb-3 filter drop-shadow-[0_0_8px_rgba(249,115,22,0.4)]" />
-                <p className="text-sm text-lounge-muted">
-                  <strong className="text-white">{form.guestEmail}</strong> хаяг руу 6 оронтой код илгээлээ.
-                </p>
-              </div>
+            <form onSubmit={handleVerifyOtp} className="space-y-4">
+              <p className="text-sm leading-6 text-lounge-muted">
+                <strong className="break-all text-white">{form.guestEmail}</strong> хаяг руу 6 оронтой код илгээлээ.
+              </p>
 
               <OtpCountdown key={otpExpiresAt} expiresAt={otpExpiresAt} onExpire={handleOtpExpire} />
 
@@ -335,19 +336,19 @@ export default function ReservationModal({ organization, table, onClose, onSucce
                 placeholder="000000"
                 value={otpCode}
                 onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                className="w-full px-4 py-4 bg-lounge-black border border-lounge-border rounded-xl text-center text-2xl font-mono tracking-[0.22em] focus:outline-none focus:border-lounge-accent focus:shadow-[0_0_12px_rgba(6,182,212,0.2)] transition-all sm:tracking-[0.5em]"
+                className="w-full rounded-2xl border border-transparent bg-lounge-black px-4 py-4 text-center font-mono text-2xl tracking-[0.3em] text-white outline-none transition placeholder:text-lounge-muted/30 focus:border-lounge-accent disabled:opacity-50"
                 required
               />
 
               <button
                 type="submit"
                 disabled={loading || otpExpired || otpCode.length !== 6}
-                className="w-full touch-manipulation py-3.5 bg-gradient-to-r from-lounge-primary to-lounge-accent text-white font-extrabold rounded-xl hover:shadow-[0_0_15px_rgba(249,115,22,0.4)] transition-all duration-300 disabled:opacity-50 disabled:pointer-events-none"
+                className={PRIMARY_BUTTON}
               >
                 {loading ? <Loader2 className="w-5 h-5 animate-spin mx-auto" /> : 'Баталгаажуулах'}
               </button>
               <button type="button" onClick={handleResendOtp} disabled={loading || !otpExpired}
-                className="w-full rounded-xl border border-lounge-border px-4 py-3 text-sm font-bold text-lounge-gold disabled:opacity-40">
+                className="min-h-[44px] w-full rounded-2xl px-4 text-sm font-semibold text-lounge-accent transition hover:bg-lounge-accent/10 disabled:opacity-40">
                 {loading ? 'Код илгээж байна…' : 'Дахин код авах'}
               </button>
             </form>
